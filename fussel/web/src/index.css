@@ -1,6 +1,10 @@
 
-.noscroll {
-    position: fixed!important
+/* Lock page scrolling while the photo viewer is open. react-modal adds these
+   classes. overflow: hidden keeps the scroll position, unlike position: fixed.
+   Bulma puts overflow-y: scroll on html, so html needs it too. */
+html.ReactModal__Html--open,
+body.ReactModal__Body--open {
+    overflow: hidden;
 }
 
 /* Better spacing and containers */

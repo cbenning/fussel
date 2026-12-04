@@ -256,27 +256,19 @@ class Collection extends Component {
         this.setState({
           viewerIsOpen: false
         })
-        // Re-enable body scrolling when modal is closed
-        const page = document.getElementsByTagName('body')[0];
-        if (page) {
-          page.classList.remove('noscroll');
-        }
       }
     }
 
+    // Reopen only for a photo of this collection (e.g. the forward button), not
+    // for a move to another collection that reuses this component
     if (!this.state.viewerIsOpen) {
       if (
         oldPath[1] == closedModalUrl &&
-        newPath[1] != closedModalUrl
+        newPath[1].startsWith(closedModalUrl + "/")
       ) {
         this.setState({
           viewerIsOpen: true
         })
-        // Prevent body scrolling when modal is open
-        const page = document.getElementsByTagName('body')[0];
-        if (page) {
-          page.classList.add('noscroll');
-        }
       }
     }
   }
@@ -315,13 +307,6 @@ class Collection extends Component {
     this.setState({
       viewerIsOpen: true
     })
-    // Add listener to detect if the back button was pressed and the modal should be closed
-    window.addEventListener('hashchange', this.modalStateTracker, false);
-    // Prevent body scrolling when modal is open
-    const page = document.getElementsByTagName('body')[0];
-    if (page) {
-      page.classList.add('noscroll');
-    }
   };
 
   closeModal = () => {
@@ -342,11 +327,6 @@ class Collection extends Component {
     this.setState({
       viewerIsOpen: false
     })
-    // Re-enable body scrolling when modal is closed
-    const page = document.getElementsByTagName('body')[0];
-    if (page) {
-      page.classList.remove('noscroll');
-    }
   };
 
   title = (collectionType) => {
@@ -966,6 +946,8 @@ class Collection extends Component {
     window.addEventListener('keydown', this.handleKeyDown, true);
     // Close people filter dropdown when clicking outside
     document.addEventListener('click', this.handleClickOutside);
+    // Detect the back button closing the viewer, whether it was opened by a click or a deep link
+    window.addEventListener('hashchange', this.modalStateTracker, false);
   }
   
   componentDidUpdate(prevProps, prevState) {
@@ -1019,6 +1001,7 @@ class Collection extends Component {
   componentWillUnmount() {
     window.removeEventListener('keydown', this.handleKeyDown, true);
     document.removeEventListener('click', this.handleClickOutside);
+    window.removeEventListener('hashchange', this.modalStateTracker, false);
     // Clean up mouse event listeners
     document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
     document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
@@ -1401,6 +1384,8 @@ class Collection extends Component {
           isOpen={this.state.viewerIsOpen}
           onRequestClose={this.closeModal}
           preventScroll={true}
+          // react-modal adds these classes while open; index.css locks scrolling with them
+          htmlOpenClassName="ReactModal__Html--open"
           
           style={{
             overlay: {
