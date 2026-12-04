@@ -236,11 +236,15 @@ class People:
                 with Image.open(largest_src) as im:
                     face_size = face.geometry.w, face.geometry.h
                     face_position = face.geometry.x, face.geometry.y
-                    new_face_photo = os.path.join(output_path, "%s_%s" % (person.slug, os.path.basename(original_src)))
+                    # Named after the photo slug like the other generated images, never the original file name
+                    new_face_photo = os.path.join(
+                        output_path,
+                        "%s_%s%s" % (person.slug, os.path.basename(photo.slug), extract_extension(original_src)),
+                    )
                     box = calculate_face_crop_dimensions(im.size, face_size, face_position)
                     im_cropped = im.crop(box)
                     im_cropped.save(new_face_photo)
-                    person.src = "%s/%s" % (external_path, os.path.basename(new_face_photo))
+                    person.src = "%s/%s" % (quote(external_path), quote(os.path.basename(new_face_photo)))
 
         return faces
 
