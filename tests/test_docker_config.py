@@ -131,3 +131,82 @@ def test_every_template_variable_is_wired_through_script_and_compose():
 
     assert [var for var in sorted(used) if f"-D {var}=" not in script] == []
     assert [var for var in sorted(used) if f"- {var}=" not in compose] == []
+
+
+def render_error(**env):
+    """Run generate_config.sh expecting it to fail, and return its stderr."""
+    if not (VENV_BIN / "jinja2").exists():
+        pytest.skip("jinja2-cli is not installed")
+
+    result = subprocess.run(
+        [str(DOCKER_DIR / "generate_config.sh"), str(DOCKER_DIR / "template_config.yml")],
+        env={"PATH": f"{VENV_BIN}:/usr/bin:/bin", "INPUT_PATH": "/input", **env},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, result.stdout
+    assert result.stdout == ""
+    return result.stderr
+
+
+BOOL_VARS = {
+    "OVERWRITE": ("gallery", "overwrite"),
+    "EXIF_TRANSPOSE": ("gallery", "exif_transpose"),
+    "ALLOW_DOWNLOAD": ("gallery", "allow_download"),
+    "RECURSIVE": ("gallery", "albums", "recursive"),
+    "FACE_TAG_ENABLE": ("gallery", "people", "enable"),
+    "WATERMARK_ENABLE": ("gallery", "watermark", "enable"),
+}
+
+
+@pytest.mark.parametrize("var", sorted(BOOL_VARS))
+@pytest.mark.parametrize("value, expected", [("True", True), ("False", False), ("true", True), ("false", False)])
+def test_boolean_values_are_accepted(var, value, expected):
+    assert lookup(render(**{var: value}), BOOL_VARS[var]) is expected
+
+
+def test_yaml_injection_through_a_number_is_rejected():
+    # From the issue: this used to produce a config with input_path: /etc
+    stderr = render_error(PARALLEL_TASKS="4\n  input_path: /etc")
+
+    assert "PARALLEL_TASKS" in stderr
+
+
+@pytest.mark.parametrize("var", sorted(BOOL_VARS))
+@pytest.mark.parametrize("value", ["yes", "1", "Truee", "True\n  input_path: /etc", "{}"])
+def test_invalid_booleans_are_rejected(var, value):
+    stderr = render_error(**{var: value})
+
+    assert var in stderr
+    assert "True or False" in stderr
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "four", "4.5", "010", "4 ", "4\n"])
+def test_invalid_parallel_tasks_are_rejected(value):
+    stderr = render_error(PARALLEL_TASKS=value)
+
+    assert "PARALLEL_TASKS" in stderr
+    assert "whole number" in stderr
+
+
+@pytest.mark.parametrize("value, expected", [("0.5", 0.5), ("1", 1), (".25", 0.25), ("1.0", 1.0)])
+def test_valid_watermark_size_ratios(value, expected):
+    assert render(WATERMARK_SIZE_RATIO=value)["gallery"]["watermark"]["size_ratio"] == expected
+
+
+@pytest.mark.parametrize("value", ["big", "-0.5", "0.5.1", "1e3", "010", "00.5", "0.3\n  input_path: /etc", "."])
+def test_invalid_watermark_size_ratios_are_rejected(value):
+    stderr = render_error(WATERMARK_SIZE_RATIO=value)
+
+    assert "WATERMARK_SIZE_RATIO" in stderr
+    assert "number" in stderr
+
+
+@pytest.mark.parametrize("var", sorted(STRING_VARS))
+@pytest.mark.parametrize("newline", ["\n", "\r"])
+def test_newlines_in_strings_are_rejected(var, newline):
+    stderr = render_error(**{var: f"first{newline}second"})
+
+    assert var in stderr
+    assert "line break" in stderr
