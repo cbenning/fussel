@@ -1273,7 +1273,7 @@ class Collection extends Component {
             photos={displayPhotos.map((image, i) => {
               // Create a new object to ensure reference changes
               return {
-                src: image.srcSet["(500, 500)w"] || image.src,
+                src: image.thumb || image.src,
                 width: image.width,
                 height: image.height,
                 alt: image.name,
@@ -1364,7 +1364,7 @@ class Collection extends Component {
                   expectedSlug: expectedPhoto.slug,
                   expectedName: expectedPhoto.name,
                   renderedSrc: photo.src,
-                  expectedSrc: expectedPhoto.srcSet?.["(500, 500)w"] || expectedPhoto.src
+                  expectedSrc: expectedPhoto.thumb || expectedPhoto.src
                 });
               }
               
