@@ -12,11 +12,11 @@ import 'swiper/css';
 import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 import Modal from 'react-modal';
+import { Scheduler, readSetting, saveSetting } from "./browser";
 
 import { Link } from "react-router";
 import "./Collection.css";
 import TimelineScrollbar from "./TimelineScrollbar";
-import { Scheduler, readSetting, saveSetting } from "./browser";
 
 Modal.setAppElement('#app');
 
