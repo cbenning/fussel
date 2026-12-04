@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import "./Collections.css";
 
 import withRouter from './withRouter';
+import Icon from "./Icon";
 
 
 class Collections extends Component {
@@ -80,7 +81,7 @@ class Collections extends Component {
             <nav className="breadcrumb" aria-label="breadcrumbs">
               <ul>
                 <li key="1" className="is-active">
-                  <i className="fas fa-book fa-lg"></i>
+                  <Icon name="book" className="fa-lg" />
                   <a className="title is-5">&nbsp;&nbsp;{this.title(this.props.params.collectionType)}</a>
                 </li>
               </ul>
