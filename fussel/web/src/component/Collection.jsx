@@ -839,9 +839,9 @@ class Collection extends Component {
     this.setState({ isDragging: true });
 
     // Use capture phase to catch events before Swiper
+    document.addEventListener('pointercancel', this.handlePointerUp, { capture: true });
     document.addEventListener('pointermove', this.handlePointerMove, { capture: true, passive: false });
     document.addEventListener('pointerup', this.handlePointerUp, { capture: true });
-    document.addEventListener('pointercancel', this.handlePointerUp, { capture: true });
     document.addEventListener('mousemove', this.handleMouseMove, { capture: true, passive: false });
     document.addEventListener('mouseup', this.handleMouseUp, { capture: true });
   }
@@ -901,9 +901,9 @@ class Collection extends Component {
         }
       }
       
+      document.removeEventListener('pointercancel', this.handlePointerUp, { capture: true });
       document.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
       document.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
-      document.removeEventListener('pointercancel', this.handlePointerUp, { capture: true });
       document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
       document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
     }
