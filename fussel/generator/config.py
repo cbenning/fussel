@@ -1,4 +1,5 @@
 import os
+import sys
 
 DEFAULT_WATERMARK_PATH = "web/src/images/fussel-watermark.png"
 # The "fussel" package folder. The web app and the bundled watermark live under it.
@@ -22,6 +23,32 @@ def resolve_watermark_path(path):
         return path
     packaged = os.path.join(PACKAGE_DIR, path)
     return packaged if os.path.exists(packaged) else path
+
+
+TRUE_STRINGS = ("true", "yes", "on")
+FALSE_STRINGS = ("false", "no", "off")
+
+
+def parse_bool(key, value):
+    """Read a boolean setting strictly.
+
+    bool("false") is True, so a quoted "false" used to switch an option on. Accept real booleans and
+    the strings true/false/yes/no/on/off in any case; anything else is a config error.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in TRUE_STRINGS:
+            return True
+        if lowered in FALSE_STRINGS:
+            return False
+    print(f"Invalid value for {key}: {value!r}. Use true or false.")
+    sys.exit(1)
+
+
+def get_bool(yaml_config, key, default):
+    return parse_bool(key, yaml_config.getKey(key, default))
 
 
 class Config:
@@ -71,24 +98,24 @@ class Config:
     @classmethod
     def _populate_instance(cls, instance, yaml_config):
         instance.input_photos_dir = str(yaml_config.getKey("gallery.input_path"))
-        instance.people_enabled = bool(yaml_config.getKey("gallery.people.enable", True))
+        instance.people_enabled = get_bool(yaml_config, "gallery.people.enable", True)
         instance.people_manifest_photos = int(
             yaml_config.getKey("gallery.people.manifest_photos", DEFAULT_PEOPLE_MANIFEST_PHOTOS)
         )
-        instance.albums_enabled = bool(yaml_config.getKey("gallery.albums.enable", True))
-        instance.photos_enabled = bool(yaml_config.getKey("gallery.photos.enable", True))
-        instance.watermark_enabled = bool(yaml_config.getKey("gallery.watermark.enable", True))
+        instance.albums_enabled = get_bool(yaml_config, "gallery.albums.enable", True)
+        instance.photos_enabled = get_bool(yaml_config, "gallery.photos.enable", True)
+        instance.watermark_enabled = get_bool(yaml_config, "gallery.watermark.enable", True)
         instance.watermark_path = resolve_watermark_path(
             str(yaml_config.getKey("gallery.watermark.path", DEFAULT_WATERMARK_PATH))
         )
         instance.watermark_ratio = float(
             yaml_config.getKey("gallery.watermark.size_ratio", DEFAULT_WATERMARK_SIZE_RATIO)
         )
-        instance.recursive_albums = bool(yaml_config.getKey("gallery.albums.recursive", True))
+        instance.recursive_albums = get_bool(yaml_config, "gallery.albums.recursive", True)
         instance.recursive_albums_name_pattern = str(
             yaml_config.getKey("gallery.albums.recursive_name_pattern", DEFAULT_RECURSIVE_ALBUMS_NAME_PATTERN)
         )
-        instance.overwrite = bool(yaml_config.getKey("gallery.overwrite", False))
+        instance.overwrite = get_bool(yaml_config, "gallery.overwrite", False)
         instance.output_path = os.path.abspath(str(yaml_config.getKey("gallery.output_path", DEFAULT_OUTPUT_PATH)))
         instance.http_root = str(yaml_config.getKey("site.http_root", "/"))
         instance.site_name = str(yaml_config.getKey("site.title", DEFAULT_SITE_TITLE))
@@ -99,9 +126,9 @@ class Config:
             _parallel_tasks = 1
         instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", _parallel_tasks))
 
-        instance.exif_transpose = bool(yaml_config.getKey("gallery.exif_transpose", False))
+        instance.exif_transpose = get_bool(yaml_config, "gallery.exif_transpose", False)
 
-        instance.allow_download = bool(yaml_config.getKey("gallery.allow_download", True))
+        instance.allow_download = get_bool(yaml_config, "gallery.allow_download", True)
 
         instance.photos_sort_by = str(yaml_config.getKey("gallery.photos.sort_by", "date"))
         instance.photos_sort_order = str(yaml_config.getKey("gallery.photos.sort_order", "desc"))

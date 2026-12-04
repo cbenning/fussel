@@ -280,3 +280,49 @@ class TestResolveWatermarkPath:
         monkeypatch.chdir(tmp_path)
 
         assert resolve_watermark_path("nope/missing.png") == "nope/missing.png"
+
+
+BOOL_KEYS = {
+    "gallery.people.enable": "people_enabled",
+    "gallery.albums.enable": "albums_enabled",
+    "gallery.photos.enable": "photos_enabled",
+    "gallery.watermark.enable": "watermark_enabled",
+    "gallery.albums.recursive": "recursive_albums",
+    "gallery.overwrite": "overwrite",
+    "gallery.exif_transpose": "exif_transpose",
+    "gallery.allow_download": "allow_download",
+}
+
+
+def init_with(values):
+    Config._instance = None
+    yaml_config = Mock()
+    yaml_config.getKey = Mock(
+        side_effect=lambda key, default=None: {"gallery.input_path": "/test/input", **values}.get(key, default)
+    )
+    Config.init(yaml_config)
+    return Config.instance()
+
+
+class TestBooleanParsing:
+    """Boolean options parse strictly: the string "false" must not mean True (#232)."""
+
+    @pytest.mark.parametrize("key,attr", sorted(BOOL_KEYS.items()))
+    @pytest.mark.parametrize("raw", [False, "false", "False", "FALSE", "no", "No", "off", "OFF"])
+    def test_false_values(self, key, attr, raw):
+        assert getattr(init_with({key: raw}), attr) is False
+
+    @pytest.mark.parametrize("key,attr", sorted(BOOL_KEYS.items()))
+    @pytest.mark.parametrize("raw", [True, "true", "True", "TRUE", "yes", "Yes", "on", "ON"])
+    def test_true_values(self, key, attr, raw):
+        assert getattr(init_with({key: raw}), attr) is True
+
+    @pytest.mark.parametrize("raw", ["maybe", "", "1", 1, 0, [True]])
+    def test_invalid_value_exits_naming_key_and_value(self, raw, capsys):
+        with pytest.raises(SystemExit) as exc:
+            init_with({"gallery.allow_download": raw})
+
+        assert exc.value.code == 1
+        out = capsys.readouterr().out
+        assert "gallery.allow_download" in out
+        assert repr(raw) in out

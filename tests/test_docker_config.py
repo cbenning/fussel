@@ -131,3 +131,27 @@ def test_every_template_variable_is_wired_through_script_and_compose():
 
     assert [var for var in sorted(used) if f"-D {var}=" not in script] == []
     assert [var for var in sorted(used) if f"- {var}=" not in compose] == []
+
+
+def test_rendered_booleans_parse_in_config():
+    """The template writes unquoted True/False; the strict boolean parser must accept them (#232)."""
+    from unittest.mock import Mock
+
+    from fussel.generator.config import Config
+
+    config = render(OVERWRITE="True", ALLOW_DOWNLOAD="False")
+    yaml_config = Mock()
+    yaml_config.getKey = lambda key, default=None: _get(config, key, default)
+    Config.init(yaml_config)
+
+    assert Config.instance().overwrite is True
+    assert Config.instance().allow_download is False
+    assert Config.instance().people_enabled is True
+
+
+def _get(config, key, default):
+    for part in key.split("."):
+        if not isinstance(config, dict) or config.get(part) is None:
+            return default
+        config = config[part]
+    return config
