@@ -1,27 +1,52 @@
 # Pinned so builds are repeatable. Dependabot opens PRs for new versions.
 FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
+# Stage 1: build the web app. Only its output, fussel/web_dist, is used later.
+FROM alpine:3.24 AS web
+
+RUN apk add --no-cache nodejs npm
+
+WORKDIR /src/fussel/web
+# Lockfiles first, so the npm ci layer is reused until the dependencies change
+COPY fussel/web/package.json fussel/web/package-lock.json ./
+RUN npm ci
+COPY fussel/web/ ./
+RUN npm run build
+
+# Stage 2: install fussel and its locked runtime dependencies into /fussel/.venv
+FROM alpine:3.24 AS build
+
+COPY --from=uv /uv /usr/local/bin/
+RUN apk add --no-cache python3
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON=/usr/bin/python3 \
+    UV_PROJECT_ENVIRONMENT=/fussel/.venv
+
+WORKDIR /src
+# Dependencies first, so this layer is reused until pyproject.toml or uv.lock change
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-editable --no-install-project
+
+COPY README.md LICENSE ./
+COPY fussel/ fussel/
+COPY --from=web /src/fussel/web_dist/ fussel/web_dist/
+RUN uv sync --locked --no-dev --no-editable
+
+# Stage 3: the runtime image, with Python and the virtualenv but no build tools
 FROM alpine:3.24
 
 LABEL org.opencontainers.image.source=https://github.com/cbenning/fussel
 LABEL org.opencontainers.image.description="A static photo gallery generator "
 LABEL org.opencontainers.image.licenses=MIT
 
-WORKDIR /fussel
+RUN apk add --no-cache python3 bash
 
-COPY --from=uv /uv /uvx /usr/local/bin/
-COPY . /fussel/
-
-RUN apk add --no-cache curl jq yq python3 python3-dev nodejs npm sed bash make imagemagick libheif libheif-tools libheif-plugins-all && \
-    apk add --no-cache libjpeg-turbo libjpeg-turbo-dev zlib zlib-dev libc-dev gcc && \
-    make install build-web && \
-    apk del python3-dev libjpeg-turbo-dev zlib-dev libc-dev gcc && \
-    rm -rf /root/.npm /root/.cache
+COPY --from=build /fussel/.venv /fussel/.venv
+COPY docker/start.sh docker/generate_config.sh docker/template_config.yml /
 
 WORKDIR /
-
-COPY docker/start.sh /
-COPY docker/generate_config.sh /
-COPY docker/template_config.yml /
 
 CMD ["/start.sh"]
