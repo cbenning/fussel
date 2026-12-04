@@ -9,19 +9,11 @@ import pytest
 import yaml
 
 from fussel.fussel import YamlConfig
-from fussel.generator.generate import Albums, Config, People, Photos, Site, SiteGenerator
+from fussel.generator.generate import Config, SiteGenerator
 
 
 class TestSiteGenerator:
     """Tests for SiteGenerator class."""
-
-    def setup_method(self):
-        """Reset singletons before each test."""
-        Config._instance = None
-        Albums._instance = None
-        People._instance = None
-        Site._instance = None
-        Photos._instance = None
 
     def test_site_generator_initialization(self, sample_config_dict):
         """Test SiteGenerator initialization."""

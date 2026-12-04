@@ -12,10 +12,6 @@ from fussel.generator.generate import Album, Albums, Photo
 class TestAlbumsSingleton:
     """Tests for Albums singleton pattern."""
 
-    def setup_method(self):
-        """Reset Albums singleton before each test."""
-        Albums._instance = None
-
     def test_cannot_instantiate_directly(self):
         """Test that Albums cannot be instantiated directly."""
         with pytest.raises(RuntimeError, match="Call instance\\(\\) instead"):
@@ -40,10 +36,6 @@ class TestAlbumsSingleton:
 
 class TestAlbumsMethods:
     """Tests for Albums class methods."""
-
-    def setup_method(self):
-        """Reset Albums singleton before each test."""
-        Albums._instance = None
 
     def test_add_album(self):
         """Test adding an album to Albums."""

@@ -12,10 +12,6 @@ from fussel.generator.generate import Face, FaceGeometry, People, Person
 class TestPeopleSingleton:
     """Tests for People singleton pattern."""
 
-    def setup_method(self):
-        """Reset People singleton before each test."""
-        People._instance = None
-
     def test_cannot_instantiate_directly(self):
         """Test that People cannot be instantiated directly."""
         with pytest.raises(RuntimeError, match="Call instance\\(\\) instead"):
@@ -40,10 +36,6 @@ class TestPeopleSingleton:
 
 class TestPeopleDetectFaces:
     """Tests for People.detect_faces method."""
-
-    def setup_method(self):
-        """Reset People singleton before each test."""
-        People._instance = None
 
     @patch("fussel.generator.generate.People.extract_faces")
     @patch("fussel.generator.generate.Image")
@@ -156,10 +148,6 @@ class TestPeopleDetectFaces:
 
 class TestPeopleExtractFaces:
     """Tests for People.extract_faces method."""
-
-    def setup_method(self):
-        """Reset People singleton before each test."""
-        People._instance = None
 
     def test_extract_faces_no_applist(self):
         """Test extract_faces when image has no applist."""
@@ -275,10 +263,6 @@ class TestPeopleExtractFaces:
 
 class TestPeopleJsonDumpObj:
     """Tests for People.json_dump_obj method."""
-
-    def setup_method(self):
-        """Reset People singleton before each test."""
-        People._instance = None
 
     def test_json_dump_obj(self):
         """Test JSON serialization of People."""
