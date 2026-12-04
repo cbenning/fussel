@@ -213,7 +213,8 @@ class Collection extends Component {
       sortOrder: localStorage.getItem('fussel_photos_sortOrder') || 'desc',
       selectedPeople: [],
       peopleFilterOpen: false,
-      peopleFilterSearch: ''
+      peopleFilterSearch: '',
+      headerHeight: 0
     };
     this.swiperRef = null;
     this.dragStartX = 0;
@@ -288,13 +289,6 @@ class Collection extends Component {
     const photoSlug = event.target.attributes.slug.value;
     const albumSlug = event.target.attributes['data-album-slug']?.value;
     
-    console.log('openModal called:', {
-      collectionType: collectionType,
-      collection: collection,
-      photoSlug: photoSlug,
-      albumSlug: albumSlug
-    });
-    
     // For photos view, include albumSlug to avoid name collisions
     // URL format: /collections/photos/{albumSlug}/{slug}
     // For albums/people, URL is /collections/{type}/{collection}/{slug}
@@ -310,7 +304,6 @@ class Collection extends Component {
       url = `/collections/${collectionType}/${collection}/${photoSlug}`;
     }
     
-    console.log('Navigating to:', url);
     this.props.navigate(url);
     this.setState({
       viewerIsOpen: true
@@ -494,109 +487,56 @@ class Collection extends Component {
     }
     return photos.filter(photo => {
       // Check if photo has ALL selected people (AND logic, not OR)
-      // Strictly check for faces - must exist, be an array, and have length > 0
-      
-      // First check: photo must exist
-      if (!photo) {
-        console.warn('Filter: photo is null/undefined');
-        return false;
-      }
-      
-      // Second check: faces property must exist
-      if (!photo.hasOwnProperty('faces')) {
-        console.warn('Filter: photo missing faces property:', photo.name);
-        return false;
-      }
-      
-      // Third check: faces must not be null/undefined
-      if (photo.faces === null || photo.faces === undefined) {
-        console.warn('Filter: photo has null/undefined faces:', photo.name);
-        return false;
-      }
-      
-      // Fourth check: faces must be an array
-      if (!Array.isArray(photo.faces)) {
-        console.warn('Filter: photo faces is not an array:', photo.name, 'type:', typeof photo.faces, 'value:', photo.faces);
-        return false;
-      }
-      
-      // Fifth check: must have at least one face
-      if (photo.faces.length === 0) {
-        console.warn('Filter: photo has empty faces array:', photo.name, photo.slug);
+      if (!photo || !Array.isArray(photo.faces) || photo.faces.length === 0) {
         return false;
       }
       
       // Get all face slugs in this photo (filter out any undefined/null/invalid slugs)
       const photoFaceSlugs = photo.faces
-        .map(face => {
-          // Check if face is an object with a slug property
-          if (!face || typeof face !== 'object') {
-            console.warn('Filter: invalid face object in photo:', photo.name, 'face:', face);
-            return null;
-          }
-          // Handle both face.slug and face being a string slug directly
-          const slug = face.slug || (typeof face === 'string' ? face : null);
-          return slug;
-        })
+        .map(face => (face && typeof face === 'object' ? face.slug : null))
         .filter(slug => slug !== null && slug !== undefined && slug !== '');
       
-      // If no valid face slugs, exclude this photo
-      if (photoFaceSlugs.length === 0) {
-        console.warn('Filter: photo has faces but no valid slugs:', photo.name, photo.slug, 'faces:', photo.faces);
-        return false;
-      }
-      
       // Check that every selected person is present in the photo
-      const hasAllPeople = this.state.selectedPeople.every(slug => photoFaceSlugs.includes(slug));
-      
-      if (!hasAllPeople) {
-        console.log('Filter: photo filtered out (missing people):', photo.name, photo.slug, 'has:', photoFaceSlugs, 'needs:', this.state.selectedPeople);
-      }
-      
-      return hasAllPeople;
+      return this.state.selectedPeople.every(slug => photoFaceSlugs.includes(slug));
     });
   }
 
   getSortedAndFilteredPhotos = (photos) => {
-    let filtered = this.getFilteredPhotos(photos);
+    const filtered = this.getFilteredPhotos(photos);
     
-    // Debug: Check for any photos with empty faces that made it through
-    if (this.state.selectedPeople.length > 0) {
-      const photosWithEmptyFaces = filtered.filter(p => 
-        !p.faces || 
-        !Array.isArray(p.faces) || 
-        p.faces.length === 0 ||
-        (Array.isArray(p.faces) && p.faces.length > 0 && p.faces.every(face => {
-          const slug = (face && typeof face === 'object' ? face.slug : (typeof face === 'string' ? face : null));
-          return !slug || slug === '';
-        }))
-      );
-      
-      if (photosWithEmptyFaces.length > 0) {
-        console.error('BUG: Photos with empty/invalid faces passed filter:', 
-          photosWithEmptyFaces.map(p => ({
-            name: p.name,
-            slug: p.slug,
-            faces: p.faces,
-            facesType: typeof p.faces,
-            isArray: Array.isArray(p.faces),
-            length: Array.isArray(p.faces) ? p.faces.length : 'N/A'
-          }))
-        );
-      }
+    // Sort a copy by date only: photos_data is shared module state. Parse each
+    // date once instead of in every comparison.
+    const direction = this.state.sortOrder === 'asc' ? 1 : -1;
+    return filtered
+      .map(photo => ({ photo, time: photo.date ? new Date(photo.date).getTime() : 0 }))
+      .sort((a, b) => (a.time > b.time ? direction : (a.time < b.time ? -direction : 0)))
+      .map(entry => entry.photo);
+  }
+
+  // The derived photo lists depend only on the collection, the people filter and
+  // the sort order, so rebuild them only when one of those changes, not on every
+  // pan or toggle re-render.
+  getDisplayPhotos = () => {
+    const collectionType = this.props.params.collectionType || 'photos';
+    const source = this.collection(collectionType, this.props.params.collection)["photos"] || [];
+    const { selectedPeople, sortOrder } = this.state;
+    const memo = this._displayPhotos;
+    if (memo && memo.source === source && memo.collectionType === collectionType &&
+        memo.selectedPeople === selectedPeople && memo.sortOrder === sortOrder) {
+      return memo;
     }
-    
-    // Apply sorting by date only
-    return filtered.sort((a, b) => {
-      const aVal = a.date ? new Date(a.date).getTime() : 0;
-      const bVal = b.date ? new Date(b.date).getTime() : 0;
-      
-      if (this.state.sortOrder === 'asc') {
-        return aVal > bVal ? 1 : (aVal < bVal ? -1 : 0);
-      } else { // desc
-        return aVal < bVal ? 1 : (aVal > bVal ? -1 : 0);
-      }
-    });
+    const photos = collectionType === 'photos' ? this.getSortedAndFilteredPhotos(source) : source;
+    const albumPhotos = photos.map((image, i) => ({
+      src: image.srcSet["(500, 500)w"] || image.src,
+      width: image.width,
+      height: image.height,
+      alt: image.name,
+      key: image.slug || i,
+      // Store original image data for onClick handler
+      originalImage: image
+    }));
+    this._displayPhotos = { source, collectionType, selectedPeople, sortOrder, photos, albumPhotos };
+    return this._displayPhotos;
   }
 
   handleSortOrderChange = (e) => {
@@ -769,17 +709,8 @@ class Collection extends Component {
 
   // Mouse drag handlers - use pointer events for better compatibility
   handlePointerDown = (e) => {
-    console.log('handlePointerDown ENTRY', { 
-      zoomLevel: this.state.zoomLevel, 
-      target: e.target.tagName, 
-      targetClass: e.target.className,
-      isZoomed: this.state.zoomLevel > 1.0,
-      currentTarget: e.currentTarget.className
-    });
-    
     // Only handle when zoomed
     if (this.state.zoomLevel <= 1.0) {
-      console.log('handlePointerDown: zoomLevel too low, returning');
       return;
     }
     
@@ -789,18 +720,15 @@ class Collection extends Component {
       // If clicking on container, find the image
       imgElement = e.currentTarget.querySelector('.swiper-image');
       if (!imgElement) {
-        console.log('handlePointerDown: no image found, returning', e.target.tagName);
         return;
       }
     }
     
     // Don't handle if clicking on a face tag label (those should navigate)
     if (e.target.closest('.face-tag-label')) {
-      console.log('handlePointerDown: clicked on face tag, returning');
       return;
     }
 
-    console.log('handlePointerDown PROCEEDING', { zoomLevel: this.state.zoomLevel, imgElement: imgElement.tagName });
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -852,7 +780,6 @@ class Collection extends Component {
       }
     }
 
-    console.log('handlePointerMove called', { isDragging: this._isDragging, zoomLevel: this.state.zoomLevel });
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -915,7 +842,6 @@ class Collection extends Component {
       }
     }
 
-    console.log('handleMouseMove called', { isDragging: this._isDragging, zoomLevel: this.state.zoomLevel, deltaX: e.clientX - this.dragStartX, deltaY: e.clientY - this.dragStartY });
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -966,6 +892,8 @@ class Collection extends Component {
     window.addEventListener('keydown', this.handleKeyDown, true);
     // Close people filter dropdown when clicking outside
     document.addEventListener('click', this.handleClickOutside);
+    window.addEventListener('resize', this.updateHeaderHeight);
+    this.updateHeaderHeight();
   }
   
   componentDidUpdate(prevProps, prevState) {
@@ -993,15 +921,7 @@ class Collection extends Component {
         (prevProps.params.image !== this.props.params.image || 
          prevState.selectedPeople !== this.state.selectedPeople ||
          prevState.sortOrder !== this.state.sortOrder)) {
-      // Recalculate displayPhotos with current filters/sort
-      const collectionType = this.props.params.collectionType || 'photos';
-      const collection = this.props.params.collection || 'photos';
-      let collection_data = this.collection(collectionType, collection);
-      const isPhotos = collectionType === 'photos';
-      let displayPhotos = collection_data["photos"] || [];
-      if (isPhotos) {
-        displayPhotos = this.getSortedAndFilteredPhotos(displayPhotos);
-      }
+      const displayPhotos = this.getDisplayPhotos().photos;
       
       // Use albumSlug from URL params if available for disambiguation
       const albumSlug = this.props.params.albumSlug;
@@ -1012,13 +932,17 @@ class Collection extends Component {
       }
     }
     
-    // Update scroll position when content changes (e.g., filters applied, photos loaded)
-    const currentCollectionType = this.props.params.collectionType || 'photos';
+    // The photo controls can change height when the filter changes
+    if (prevState.selectedPeople !== this.state.selectedPeople ||
+        prevProps.params.collectionType !== this.props.params.collectionType) {
+      this.updateHeaderHeight();
+    }
   }
 
   componentWillUnmount() {
     window.removeEventListener('keydown', this.handleKeyDown, true);
     document.removeEventListener('click', this.handleClickOutside);
+    window.removeEventListener('resize', this.updateHeaderHeight);
     // Clean up mouse event listeners
     document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
     document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
@@ -1044,6 +968,14 @@ class Collection extends Component {
     return height;
   }
 
+  // Measure the header after commit and on resize, not during render
+  updateHeaderHeight = () => {
+    const headerHeight = this.getHeaderHeight();
+    if (headerHeight !== this.state.headerHeight) {
+      this.setState({ headerHeight });
+    }
+  }
+
   render() {
     const collectionType = this.props.params.collectionType || 'photos'; // Default to photos if not in params
     const collection = this.props.params.collection;
@@ -1055,29 +987,12 @@ class Collection extends Component {
     this._collection = collection;
     
     // For photos, apply filtering and sorting
-    let displayPhotos = collection_data["photos"] || [];
-    if (isPhotos) {
-      displayPhotos = this.getSortedAndFilteredPhotos(displayPhotos);
-    }
+    const { photos: displayPhotos, albumPhotos } = this.getDisplayPhotos();
     
     const totalPhotos = displayPhotos.length;
     const currentPhoto = displayPhotos[this.state.currentPhotoIndex] || null;
     const photoPeople = currentPhoto ? this.getPhotoPeople(currentPhoto.slug) : [];
     const allowDownload = site_data.allow_download;
-    
-    // Debug: Log displayPhotos when filtering is active
-    if (isPhotos && this.state.selectedPeople.length > 0) {
-      console.log('Gallery render - displayPhotos:', {
-        length: displayPhotos.length,
-        selectedPeople: this.state.selectedPeople,
-        photos: displayPhotos.map(p => ({
-          name: p.name,
-          slug: p.slug,
-          facesCount: Array.isArray(p.faces) ? p.faces.length : 'not-array',
-          faces: p.faces
-        }))
-      });
-    }
     
     return (
       <div className="container" >
@@ -1270,18 +1185,7 @@ class Collection extends Component {
         >
           <MasonryPhotoAlbum
             key={`gallery-${this.state.selectedPeople.join(',')}-${this.state.sortOrder}-${displayPhotos.length}`}
-            photos={displayPhotos.map((image, i) => {
-              // Create a new object to ensure reference changes
-              return {
-                src: image.srcSet["(500, 500)w"] || image.src,
-                width: image.width,
-                height: image.height,
-                alt: image.name,
-                key: image.slug || i,
-                // Store original image data for onClick handler
-                originalImage: image
-              };
-            })}
+            photos={albumPhotos}
             columns={(containerWidth) => {
               if (containerWidth < 600) return 1;
               if (containerWidth < 900) return 2;
@@ -1292,43 +1196,9 @@ class Collection extends Component {
             spacing={10}
             padding={0}
             onClick={({ index, photo }) => {
-              console.log('Photo clicked:', {
-                index: index,
-                photoObject: photo,
-                hasOriginalImage: !!photo.originalImage,
-                photoSrc: photo.src,
-                photoKey: photo.key
-              });
-              
-              // Verify the photo matches what we expect
               const clickedPhoto = photo.originalImage;
               if (!clickedPhoto) {
-                console.error('No originalImage found in photo object!', photo);
                 return;
-              }
-              
-              const expectedPhoto = displayPhotos[index];
-              
-              console.log('Photo comparison:', {
-                clickedSlug: clickedPhoto.slug,
-                clickedName: clickedPhoto.name,
-                clickedSrc: clickedPhoto.src,
-                expectedSlug: expectedPhoto?.slug,
-                expectedName: expectedPhoto?.name,
-                expectedSrc: expectedPhoto?.src,
-                index: index,
-                displayPhotosLength: displayPhotos.length
-              });
-              
-              // Debug: log if there's a mismatch
-              if (expectedPhoto && clickedPhoto.slug !== expectedPhoto.slug) {
-                console.warn('Photo mismatch detected:', {
-                  index: index,
-                  clickedSlug: clickedPhoto.slug,
-                  clickedName: clickedPhoto.name,
-                  expectedSlug: expectedPhoto.slug,
-                  expectedName: expectedPhoto.name
-                });
               }
               
               // Create a synthetic event for openModal using the clicked photo's slug and albumSlug
@@ -1341,7 +1211,6 @@ class Collection extends Component {
                 }
               };
               
-              console.log('Opening modal with slug:', clickedPhoto.slug, 'albumSlug:', clickedPhoto.albumSlug);
               this.openModal(syntheticEvent);
             }}
             renderPhoto={({ imageProps, photo, index }) => {
@@ -1352,21 +1221,7 @@ class Collection extends Component {
                 ? `${imageProps.className} gallery-image`
                 : 'gallery-image';
               
-              // Verify the photo data matches what we expect
               const originalImage = photo.originalImage;
-              const expectedPhoto = displayPhotos[index];
-              
-              if (originalImage && expectedPhoto && originalImage.slug !== expectedPhoto.slug) {
-                console.warn('Render mismatch:', {
-                  index: index,
-                  renderedSlug: originalImage.slug,
-                  renderedName: originalImage.name,
-                  expectedSlug: expectedPhoto.slug,
-                  expectedName: expectedPhoto.name,
-                  renderedSrc: photo.src,
-                  expectedSrc: expectedPhoto.srcSet?.["(500, 500)w"] || expectedPhoto.src
-                });
-              }
               
               // Create a new props object to ensure data-photo-index is set
               const finalProps = {
@@ -1385,18 +1240,14 @@ class Collection extends Component {
             }}
           />
         </div>
-        {isPhotos && (() => {
-          // Calculate header height once per render to ensure consistency
-          const headerHeight = this.getHeaderHeight();
-          return (
-            <TimelineScrollbar
-              photos={displayPhotos}
-              sortOrder={this.state.sortOrder}
-              scrollContainerRef={this.galleryContainerRef}
-              headerHeight={headerHeight}
-            />
-          );
-        })()}
+        {isPhotos && (
+          <TimelineScrollbar
+            photos={displayPhotos}
+            sortOrder={this.state.sortOrder}
+            scrollContainerRef={this.galleryContainerRef}
+            headerHeight={this.state.headerHeight}
+          />
+        )}
         <Modal
           isOpen={this.state.viewerIsOpen}
           onRequestClose={this.closeModal}
@@ -1474,35 +1325,13 @@ class Collection extends Component {
               if (this.props.params.image) {
                 // Use albumSlug from URL params if available for disambiguation
                 const albumSlug = this.props.params.albumSlug;
-                console.log('onSwiper called with image param:', this.props.params.image, 'albumSlug:', albumSlug);
-                console.log('displayPhotos at onSwiper:', {
-                  length: displayPhotos.length,
-                  firstFew: displayPhotos.slice(0, 5).map(p => ({ slug: p.slug, name: p.name, albumSlug: p.albumSlug })),
-                  lookingFor: this.props.params.image
-                });
-                
                 const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug);
-                console.log('Found photo at index:', photoIndex);
-                
                 if (photoIndex !== -1) {
-                  console.log('Opening modal to photo:', {
-                    slug: this.props.params.image,
-                    albumSlug: albumSlug,
-                    index: photoIndex,
-                    photoName: displayPhotos[photoIndex].name,
-                    photoAlbumSlug: displayPhotos[photoIndex].albumSlug,
-                    totalPhotos: displayPhotos.length,
-                    firstFewSlugs: displayPhotos.slice(0, 3).map(p => ({ slug: p.slug, albumSlug: p.albumSlug }))
-                  });
                   this.setState({ currentPhotoIndex: photoIndex });
                   // Use requestAnimationFrame to ensure DOM is ready
                   requestAnimationFrame(() => {
                     swiper.slideTo(photoIndex);
-                    console.log('Called swiper.slideTo with index:', photoIndex);
                   });
-                } else {
-                  // Photo not found in filtered list - might be filtered out
-                  console.warn('Photo not found in filtered displayPhotos:', this.props.params.image, 'albumSlug:', albumSlug, 'Available slugs (first 5):', displayPhotos.slice(0, 5).map(p => ({ slug: p.slug, albumSlug: p.albumSlug })));
                 }
               }
             }}
@@ -1571,7 +1400,6 @@ class Collection extends Component {
                           }
                           // Create new handler
                           imgEl._panHandler = (e) => {
-                            console.log('Native handler called', { zoomLevel: this.state.zoomLevel });
                             this.handlePointerDown(e);
                           };
                           imgEl.addEventListener('mousedown', imgEl._panHandler, { capture: true });
