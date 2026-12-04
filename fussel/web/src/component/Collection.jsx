@@ -1019,6 +1019,7 @@ class Collection extends Component {
   componentWillUnmount() {
     window.removeEventListener('keydown', this.handleKeyDown, true);
     document.removeEventListener('click', this.handleClickOutside);
+    window.removeEventListener('hashchange', this.modalStateTracker, false);
     // Clean up mouse event listeners
     document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
     document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });

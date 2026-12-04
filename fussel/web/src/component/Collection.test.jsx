@@ -219,3 +219,38 @@ describe('Collection', () => {
     // Note: This test depends on the actual data structure
   });
 });
+
+describe('Collection hashchange listener', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.classList.remove('noscroll');
+  });
+
+  it('removes the listener on unmount so a later hash change cannot lock scrolling', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    // Open and close a photo, then leave the page.
+    fireEvent.click(screen.getByAltText('Beach Photo'));
+    fireEvent.click(document.querySelector('.modal-close-button'));
+    unmount();
+
+    const tracker = added.mock.calls.find(([type]) => type === 'hashchange')?.[1];
+    expect(tracker).toBeDefined();
+    expect(removed.mock.calls.some(([type, fn]) => type === 'hashchange' && fn === tracker)).toBe(true);
+
+    // A later hash change from the album grid to a photo URL (e.g. browser back)
+    // must not touch the page the user is now on.
+    window.dispatchEvent(new HashChangeEvent('hashchange', {
+      oldURL: 'http://localhost/#/collections/albums/vacation-2024',
+      newURL: 'http://localhost/#/collections/albums/vacation-2024/beach-photo',
+    }));
+    expect(document.body).not.toHaveClass('noscroll');
+  });
+});
