@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-from fussel.generator.generate import Album, Albums, Photo
+from fussel.generator.generate import Album, Albums, Config, Photo
 
 
 class TestAlbumsSingleton:
@@ -210,3 +210,45 @@ class TestAlbumsMethods:
 
         # Verify album was added
         assert len(albums.albums) > 0 or mock_find_slug.called
+
+
+class TestSymlinkLoops:
+    """A symlink back to a parent folder must not make recursive album processing loop (#244)."""
+
+    def setup_method(self):
+        Albums._instance = None
+
+    def teardown_method(self):
+        Albums._instance = None
+        Config._instance = None
+
+    def _config(self):
+        yaml_config = Mock()
+        yaml_config.getKey = Mock(
+            side_effect=lambda key, default=None: {"gallery.albums.recursive": True}.get(key, default)
+        )
+        Config.init(yaml_config)
+        return yaml_config
+
+    def test_symlink_to_parent_is_skipped(self, tmp_path, capsys):
+        root = tmp_path / "in"
+        (root / "Trip" / "Day 1").mkdir(parents=True)
+        (root / "Trip" / "Day 1" / "back").symlink_to(root / "Trip")
+        (root / "Trip" / "loop").symlink_to(root)
+        yaml_config = self._config()
+
+        Albums.instance().process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
+
+        assert sorted(Albums.instance().slugs) == ["trip", "trip-day-1"]
+        out = capsys.readouterr().out
+        assert "Skipping" in out and "loop" in out and "back" in out
+
+    def test_symlink_to_itself_is_skipped(self, tmp_path):
+        root = tmp_path / "in"
+        (root / "Trip").mkdir(parents=True)
+        (root / "Trip" / "self").symlink_to(".")
+        yaml_config = self._config()
+
+        Albums.instance().process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
+
+        assert sorted(Albums.instance().slugs) == ["trip"]
