@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from multiprocessing import Pool
@@ -321,8 +322,8 @@ class Photo:
         self.exif = {}
 
     @classmethod
-    def _extract_date(cls, photo):
-        """Extract the capture date from a photo file.
+    def _extract_date(cls, photo, image=None):
+        """Extract the capture date from a photo file, or from image, the same file already open.
 
         Tries EXIF, then XMP, then the file modification time. Returns an ISO-format
         date string, or None if nothing could be found.
@@ -330,7 +331,7 @@ class Photo:
         date_str = None
 
         try:
-            with Image.open(photo) as im:
+            with nullcontext(image) if image is not None else Image.open(photo) as im:
                 date_str = cls._exif_date(im) or cls._xmp_date(im)
         except Exception:
             pass
@@ -382,8 +383,8 @@ class Photo:
         return None
 
     @classmethod
-    def _extract_exif(cls, photo):
-        """Extract camera and shot metadata from a photo's EXIF data."""
+    def _extract_exif(cls, photo, image=None):
+        """Extract camera and shot metadata from a photo's EXIF data. image is the same file already open."""
         result = {}
 
         exposure_programs = {
@@ -424,7 +425,7 @@ class Photo:
         }
 
         try:
-            with Image.open(photo) as im:
+            with nullcontext(image) if image is not None else Image.open(photo) as im:
                 if not hasattr(im, "getexif"):
                     return result
                 base_exif = im.getexif()
@@ -574,10 +575,6 @@ class Photo:
             output_path, "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
         )
 
-        # Extract date and EXIF metadata from ORIGINAL file (before copying/modifying)
-        date_str = cls._extract_date(photo)
-        exif_data = cls._extract_exif(photo)
-
         # Verify original first to avoid PIL errors later when generating thumbnails etc
         try:
             with Image.open(photo) as im:
@@ -585,6 +582,9 @@ class Photo:
                 im.verify()
             # Unfortunately verify only catches a few defective images, this transpose catches more. Verify requires subsequent reopen according to Pillow docs.
             with Image.open(photo) as im2:
+                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is open
+                date_str = cls._extract_date(photo, im2)
+                exif_data = cls._extract_exif(photo, im2)
                 im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         except Exception as e:
             raise PhotoProcessingFailure(message="Image Verification: " + str(e))
@@ -749,12 +749,25 @@ class Albums:
         entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
         paths = list(filter(lambda e: is_supported_album(e), entries))
 
+        pending = []
         for album_path in paths:
             album_name = os.path.basename(album_path)
             if not album_name.startswith("."):  # skip dotfiles
-                self.process_album_path(album_path, album_name, output_albums_photos_path, external_root, yaml_config)
+                self.process_album_path(
+                    album_path, album_name, output_albums_photos_path, external_root, yaml_config, pending
+                )
+        self.finish_albums(pending, yaml_config)
 
-    def process_album_path(self, album_dir, album_name, output_albums_photos_path, external_root, yaml_config):
+    def process_album_path(
+        self, album_dir, album_name, output_albums_photos_path, external_root, yaml_config, pending=None
+    ):
+        """Collect the photos of an album and its sub-albums as (album, jobs) entries in pending.
+
+        Without pending, the album and its sub-albums are processed right away.
+        """
+        standalone = pending is None
+        if standalone:
+            pending = []
 
         unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
         print(
@@ -790,30 +803,9 @@ class Albums:
             jobs.append((external_path, photo_file, filename, unique_slug, album_folder))
 
         print(f"Found [cyan]{len(jobs)}[/cyan] photos to process")
-        results = []
-        if len(jobs) > 0:
-            with Pool(
-                processes=Config.instance().parallel_tasks,
-                initializer=_init_worker,
-                initargs=[yaml_config],
-            ) as P:
-                results = P.map(_process_photo, jobs)
-        else:
+        if len(jobs) == 0:
             print("[yellow]No photos found in this album[/yellow]")
-
-        people = People.instance()
-        print("Detecting Faces...")
-        for _, photo_obj, face_jobs in results:
-            for original_photo, largest_src, output_path, face_external_path in face_jobs:
-                people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
-
-        for _, photo_obj, _ in results:
-            if photo_obj is not None:
-                album_obj.add_photo(photo_obj)
-
-        if len(album_obj.photos) > 0:
-            album_obj.src = pick_album_thumbnail(album_obj.photos)  # TODO internalize
-            self.add_album(album_obj)
+        pending.append((album_obj, jobs))
 
         # Recursively process sub-dirs
         if Config.instance().recursive_albums:
@@ -824,8 +816,46 @@ class Albums:
                 sub_album_name = sub_album_name.replace("{parent_album}", album_name)
                 sub_album_name = sub_album_name.replace("{album}", os.path.basename(sub_album_dir))
                 self.process_album_path(
-                    sub_album_dir, sub_album_name, output_albums_photos_path, external_root, yaml_config
+                    sub_album_dir, sub_album_name, output_albums_photos_path, external_root, yaml_config, pending
                 )
+
+        if standalone:
+            self.finish_albums(pending, yaml_config)
+
+    def finish_albums(self, pending, yaml_config):
+        """Process the photos of every pending album in one worker pool, then add the albums in the order found.
+
+        Starting a pool costs about a second (each worker imports fussel), so one pool per album made
+        galleries with many small albums slow.
+        """
+        jobs = [job for _, album_jobs in pending for job in album_jobs]
+        results = []
+        if len(jobs) > 0:
+            with Pool(
+                processes=min(Config.instance().parallel_tasks, len(jobs)),
+                initializer=_init_worker,
+                initargs=[yaml_config],
+            ) as P:
+                results = P.map(_process_photo, jobs)
+
+        people = People.instance()
+        start = 0
+        for album_obj, album_jobs in pending:
+            album_results = results[start : start + len(album_jobs)]
+            start += len(album_jobs)
+
+            print(f"Detecting Faces in [green]{album_obj.name}[/green]...")
+            for _, photo_obj, face_jobs in album_results:
+                for original_photo, largest_src, output_path, face_external_path in face_jobs:
+                    people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
+
+            for _, photo_obj, _ in album_results:
+                if photo_obj is not None:
+                    album_obj.add_photo(photo_obj)
+
+            if len(album_obj.photos) > 0:
+                album_obj.src = pick_album_thumbnail(album_obj.photos)  # TODO internalize
+                self.add_album(album_obj)
 
 
 class Album:
