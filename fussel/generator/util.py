@@ -5,6 +5,9 @@ from slugify import slugify
 
 from .config import Config
 
+# Smallest face box, in pixels, used when cropping a person's thumbnail
+MIN_FACE_SIDE = 16
+
 
 def is_supported_album(path):
     folder_name = os.path.basename(path)
@@ -114,8 +117,10 @@ def calculate_face_crop_dimensions(input_size, face_size, face_position):
 
     x = int(input_size[0] * float(face_position[0]))
     y = int(input_size[1] * float(face_position[1]))
-    w = int(input_size[0] * float(face_size[0]))
-    h = int(input_size[1] * float(face_size[1]))
+    # A face box only a few pixels across would otherwise grow into a full-width strip 1 px high
+    min_side = min(MIN_FACE_SIDE, input_size[0], input_size[1])
+    w = max(int(input_size[0] * float(face_size[0])), min_side)
+    h = max(int(input_size[1] * float(face_size[1])), min_side)
 
     left = x - int(w / 2) + 1
     right = x + int(w / 2) - 1
