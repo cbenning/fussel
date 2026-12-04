@@ -26,6 +26,18 @@ vi.mock('../gallery.js', () => ({
           srcSet: { '(500, 500)w': '/path/to/mountain-500.jpg' }
         }
       ]
+    },
+    'big-album': {
+      name: 'Big Album',
+      slug: 'big-album',
+      photos: Array.from({ length: 200 }, (_, i) => ({
+        name: `Photo ${i}`,
+        slug: `photo-${i}`,
+        src: `/path/to/photo-${i}.jpg`,
+        width: 1600,
+        height: 1200,
+        srcSet: { '(500, 500)w': `/path/to/photo-${i}-500.jpg` }
+      }))
     }
   },
   people_data: {},
@@ -35,7 +47,11 @@ vi.mock('../gallery.js', () => ({
 
 // Mock Swiper
 vi.mock('swiper/react', () => ({
-  Swiper: ({ children, className }) => <div className={className} data-testid="swiper">{children}</div>,
+  Swiper: ({ children, className, pagination, onSwiper }) => {
+    // Like the real Swiper, hand the instance to onSwiper once mounted.
+    React.useEffect(() => { onSwiper?.({ slideTo() {}, slides: [] }); }, []);
+    return <div className={className} data-testid="swiper" data-pagination={pagination?.type}>{children}</div>;
+  },
   SwiperSlide: ({ children, slug, 'data-hash': dataHash }) => (
     <div data-testid="swiper-slide" data-slug={slug} data-hash={dataHash}>{children}</div>
   )
@@ -217,5 +233,27 @@ describe('Collection', () => {
     // People title should appear in breadcrumb
     const peopleLink = screen.queryByText('People');
     // Note: This test depends on the actual data structure
+  });
+});
+
+describe('Collection viewer slides', () => {
+  it('renders full-size images only around the current photo', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'big-album', image: 'photo-100' }} />
+      </HashRouter>
+    );
+
+    const modal = screen.getByTestId('modal');
+    // Every slide stays in place so hash navigation can find it...
+    expect(screen.getAllByTestId('swiper-slide')).toHaveLength(200);
+    // ...but only the current photo and its neighbours get an <img>.
+    const slugs = Array.from(modal.querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
+    expect(slugs).toEqual(['photo-99', 'photo-100', 'photo-101']);
+    modal.querySelectorAll('img').forEach((img) => expect(img).toHaveAttribute('loading', 'lazy'));
+    // A counter instead of 200 pagination bullets.
+    expect(screen.getByTestId('swiper')).toHaveAttribute('data-pagination', 'fraction');
+    vi.restoreAllMocks();
   });
 });
