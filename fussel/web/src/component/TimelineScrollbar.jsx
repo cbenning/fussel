@@ -163,22 +163,10 @@ class TimelineScrollbar extends Component {
     const tryCalculate = (attempt = 0) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          // Try multiple selectors to find gallery images
-          let galleryImages = document.querySelectorAll('.gallery-image');
-          
-          // Try alternative selectors if main one doesn't work
-          if (galleryImages.length === 0) {
-            galleryImages = document.querySelectorAll('img[data-photo-index]');
-          }
-          
-          if (galleryImages.length === 0) {
-            // Try finding images within react-photo-album containers
-            const albumContainer = document.querySelector('[class*="react-photo-album"]');
-            if (albumContainer) {
-              galleryImages = albumContainer.querySelectorAll('img');
-            }
-          }
-          
+          // Grid images carry data-photo-index. Do not fall back to DOM order:
+          // the masonry layout is column-major, so DOM order is not photo order.
+          const galleryImages = document.querySelectorAll('img[data-photo-index]');
+
           if (galleryImages.length === 0 && attempt < 15) {
             // Images not ready yet, try again after a short delay
             setTimeout(() => tryCalculate(attempt + 1), 200);
@@ -196,16 +184,10 @@ class TimelineScrollbar extends Component {
         dateGroups.forEach((group) => {
           const firstPhotoIndex = group.firstIndex;
           
-          // Try to find the image by data-photo-index first
-          let firstPhotoImage = Array.from(galleryImages).find(img => {
+          const firstPhotoImage = Array.from(galleryImages).find(img => {
             const photoIndex = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
             return photoIndex === firstPhotoIndex;
           });
-          
-          // If not found, try by array index (images should be in order)
-          if (!firstPhotoImage && galleryImages.length > firstPhotoIndex) {
-            firstPhotoImage = galleryImages[firstPhotoIndex];
-          }
 
           if (firstPhotoImage) {
             const imageRect = firstPhotoImage.getBoundingClientRect();
