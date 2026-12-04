@@ -210,3 +210,27 @@ class TestAlbumsMethods:
 
         # Verify album was added
         assert len(albums.albums) > 0 or mock_find_slug.called
+
+
+class TestProcessPathOrder:
+    """Top-level albums are processed in sorted order, so slugs do not depend on the filesystem (#240)."""
+
+    def setup_method(self):
+        Albums._instance = None
+
+    @pytest.mark.parametrize(
+        "listing", [["trip!", "Trip", "beach"], ["beach", "Trip", "trip!"], ["Trip", "trip!", "beach"]]
+    )
+    def test_albums_processed_in_sorted_order(self, tmp_path, listing):
+        for name in listing:
+            (tmp_path / name).mkdir()
+        albums = Albums.instance()
+        seen = []
+
+        with (
+            patch("fussel.generator.generate.os.listdir", return_value=listing),
+            patch.object(albums, "process_album_path", side_effect=lambda _dir, name, *a: seen.append(name)),
+        ):
+            albums.process_path(str(tmp_path), "/output", "/external", Mock())
+
+        assert seen == ["Trip", "beach", "trip!"]
