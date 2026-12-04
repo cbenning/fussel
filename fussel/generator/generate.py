@@ -734,6 +734,7 @@ class Albums:
         self.albums: dict = {}
         self.slugs = set()
         self.slugs_lock = RLock()
+        self.visited_dirs: set = set()  # real paths of album folders already imported
 
     def json_dump_obj(self):
         return self.albums
@@ -746,6 +747,8 @@ class Albums:
 
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
+        # The input folder is not an album itself, but a link back to it must not be imported
+        self.visited_dirs.add(os.path.realpath(root_path))
         entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
         paths = list(filter(lambda e: is_supported_album(e), entries))
 
@@ -755,6 +758,15 @@ class Albums:
                 self.process_album_path(album_path, album_name, output_albums_photos_path, external_root, yaml_config)
 
     def process_album_path(self, album_dir, album_name, output_albums_photos_path, external_root, yaml_config):
+
+        # A symlink back to a parent folder would otherwise recurse forever
+        real_dir = os.path.realpath(album_dir)
+        if real_dir in self.visited_dirs:
+            print(
+                f"[yellow]Skipping [magenta]{album_dir}[/magenta]: links to a folder that was already imported[/yellow]"
+            )
+            return
+        self.visited_dirs.add(real_dir)
 
         unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
         print(
