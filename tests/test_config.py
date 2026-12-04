@@ -28,9 +28,6 @@ class TestConfigSingleton:
 
     def test_instance_returns_singleton(self):
         """Test that instance() returns the same object."""
-        # Reset singleton for clean test
-        Config._instance = None
-
         instance1 = Config.instance()
         instance2 = Config.instance()
 
@@ -39,9 +36,6 @@ class TestConfigSingleton:
 
     def test_init_creates_instance(self):
         """Test that init() creates and populates an instance."""
-        # Reset singleton
-        Config._instance = None
-
         mock_yaml_config = Mock()
         mock_yaml_config.getKey = Mock(
             side_effect=lambda key, default=None: {
@@ -59,10 +53,6 @@ class TestConfigSingleton:
 
 class TestConfigInitialization:
     """Tests for Config initialization and value extraction."""
-
-    def setup_method(self):
-        """Reset Config singleton before each test."""
-        Config._instance = None
 
     def test_init_with_full_config(self):
         """Test initialization with all config values provided."""

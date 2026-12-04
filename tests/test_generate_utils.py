@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Albums, Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
+from fussel.generator.generate import Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
 
 
 class TestSimpleEncoder:
@@ -43,10 +43,6 @@ class TestSimpleEncoder:
 
 class TestSite:
     """Tests for Site singleton class."""
-
-    def setup_method(self):
-        """Reset Site singleton before each test."""
-        Site._instance = None
 
     def test_cannot_instantiate_directly(self):
         """Test that Site cannot be instantiated directly."""
@@ -531,10 +527,6 @@ class TestPhotoUnidentifiedImageError:
 
 class TestPhotos:
     """Tests for Photos singleton: collect_all_photos and sort_photos."""
-
-    def setup_method(self):
-        Photos._instance = None
-        Albums._instance = None
 
     @patch("fussel.generator.generate.Albums")
     def test_collect_all_photos_empty(self, mock_albums_class):
