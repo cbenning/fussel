@@ -320,6 +320,10 @@ class Photo:
         self.date = date
         self.exif = {}
 
+    def json_dump_obj(self):
+        # No originalSrc when there is no original to download (gallery.allow_download: False)
+        return {k: v for k, v in self.__dict__.items() if not (k == "originalSrc" and v is None)}
+
     @classmethod
     def _extract_date(cls, photo):
         """Extract the capture date from a photo file.
@@ -597,13 +601,20 @@ class Photo:
                 message=f"{actual_format} image found but file has a {extension} extension, rename it to match"
             )
 
+        allow_download = Config.instance().allow_download
+        if not allow_download:
+            # Publish no original, and remove one left by an earlier run
+            if os.path.exists(new_original_photo):
+                os.remove(new_original_photo)
         # Only copy if overwrite explicitly asked for or if doesn't exist
-        if Config.instance().overwrite or not os.path.exists(new_original_photo):
+        elif Config.instance().overwrite or not os.path.exists(new_original_photo):
             print(f" ----> Copying to [magenta]{new_original_photo}[/magenta]")
             shutil.copyfile(photo, new_original_photo)
+        # Without a published original, resize straight from the input photo
+        resize_from = new_original_photo if allow_download else photo
 
         try:
-            with Image.open(new_original_photo) as im:
+            with Image.open(resize_from) as im:
                 width, height = im.size
                 # EXIF orientations 5-8 are 90 degree rotations, so transposed output has width and height swapped
                 if Config.instance().exif_transpose and im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
@@ -617,7 +628,6 @@ class Photo:
         sizes = Config.instance().photo_sizes
         largest_src = None
         generated = set()  # files written in this run
-        largest_generated = False
         smallest_src = None
 
         srcSet = {}
@@ -636,26 +646,28 @@ class Photo:
             msg += f"[cyan]{new_size[0]}x{new_size[1]}[/cyan] "
             # Sizes larger than the photo all map to the same file, so skip one already written in this run
             if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
-                with Image.open(new_original_photo) as im:
+                with Image.open(resize_from) as im:
                     if Config.instance().exif_transpose:
                         im = ImageOps.exif_transpose(im)
                     im.thumbnail(new_size)
                     im.save(new_sub_photo)
                 generated.add(new_sub_photo)
-            largest_generated = new_sub_photo in generated
             srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
 
         print(msg)
 
-        # Watermark only a freshly generated image, so reruns never watermark twice
-        if Config.instance().watermark_enabled and largest_generated:
+        # Watermark every size, but only files generated in this run, so reruns never watermark twice
+        if Config.instance().watermark_enabled and generated:
             with Image.open(Config.instance().watermark_path) as watermark_im:
                 print(" ------> Adding watermark")
-                apply_watermark(largest_src, watermark_im, Config.instance().watermark_ratio)
+                for sub_photo in sorted(generated):
+                    apply_watermark(sub_photo, watermark_im, Config.instance().watermark_ratio)
 
         # Construct original photo path for downloads
-        original_filename = "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
-        original_src = "%s/%s" % (quote(external_path), quote(original_filename))
+        original_src = None
+        if allow_download:
+            original_filename = "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
+            original_src = "%s/%s" % (quote(external_path), quote(original_filename))
 
         photo_obj = Photo(
             filename,
