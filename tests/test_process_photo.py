@@ -47,11 +47,21 @@ class TestProcessPhoto:
         assert result == ("/path/to/bad_photo.jpg", None, [])
 
     @patch("fussel.generator.generate.Photo.process_photo")
-    def test_process_photo_unexpected_exception(self, mock_process_photo):
-        """Test _process_photo with unexpected exception (should propagate)."""
-        mock_process_photo.side_effect = ValueError("Unexpected error")
+    def test_process_photo_unexpected_exception(self, mock_process_photo, capsys):
+        """An unexpected error skips the photo instead of ending the whole build."""
+        mock_process_photo.side_effect = OSError("cannot write mode RGBA as JPEG")
 
-        with pytest.raises(ValueError):
+        result = _process_photo(("/external", "/path/to/photo.jpg", "photo.jpg", "photo", "/output"))
+
+        assert result == ("/path/to/photo.jpg", None, [])
+        out = capsys.readouterr().out
+        assert "OSError" in out and "cannot write mode RGBA as JPEG" in out
+
+    @patch("fussel.generator.generate.Photo.process_photo")
+    def test_process_photo_keyboard_interrupt_propagates(self, mock_process_photo):
+        mock_process_photo.side_effect = KeyboardInterrupt
+
+        with pytest.raises(KeyboardInterrupt):
             _process_photo(("/external", "/path/to/photo.jpg", "photo.jpg", "photo", "/output"))
 
 

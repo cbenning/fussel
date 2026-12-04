@@ -408,6 +408,55 @@ class TestApplyWatermark:
         with Image.open(watermarked_path) as img:
             assert img.size == (100, 100)  # Original size maintained
 
+    @pytest.mark.parametrize("mode", ["L", "CMYK", "RGB"])
+    def test_jpeg_in_any_mode_is_watermarked(self, tmp_path, mode):
+        # Greyscale and CMYK JPEGs used to be converted to RGBA, which JPEG cannot store
+        path = tmp_path / f"{mode}.jpg"
+        Image.new(mode, (200, 100)).save(path)
+        watermark = Image.new("RGBA", (20, 10), (0, 255, 0, 255))
+
+        apply_watermark(str(path), watermark, 0.5)
+
+        with Image.open(path) as marked:
+            assert marked.format == "JPEG"
+            assert marked.size == (200, 100)
+            r, g, b = marked.convert("RGB").getpixel((199, 99))
+        assert g > 200 and r < 60 and b < 60
+
+    @pytest.mark.parametrize("mode", ["P", "LA", "RGBA"])
+    def test_png_in_any_mode_is_watermarked(self, tmp_path, mode):
+        path = tmp_path / f"{mode}.png"
+        Image.new(mode, (200, 100)).save(path)
+        watermark = Image.new("RGBA", (20, 10), (0, 255, 0, 255))
+
+        apply_watermark(str(path), watermark, 0.5)
+
+        with Image.open(path) as marked:
+            r, g, b = marked.convert("RGB").getpixel((199, 99))
+        assert g > 200 and r < 60 and b < 60
+
+    def test_watermark_without_alpha_is_applied(self, tmp_path):
+        # A JPEG watermark has no alpha channel to use as a paste mask
+        path = tmp_path / "photo.jpg"
+        Image.new("RGB", (200, 100)).save(path)
+        watermark = Image.new("RGB", (20, 10), (0, 255, 0))
+
+        apply_watermark(str(path), watermark, 0.5)
+
+        with Image.open(path) as marked:
+            assert marked.getpixel((199, 99))[1] > 200
+
+    @pytest.mark.parametrize("size", [(3, 3), (1, 50), (20, 1)])
+    def test_too_small_for_a_watermark_is_left_unchanged(self, tmp_path, size):
+        path = tmp_path / "tiny.png"
+        Image.new("RGB", size, (10, 20, 30)).save(path)
+        before = path.read_bytes()
+        watermark = Image.new("RGBA", (100, 10), (0, 255, 0, 255))
+
+        apply_watermark(str(path), watermark, 0.3)
+
+        assert path.read_bytes() == before
+
 
 class TestPickAlbumThumbnail:
     """Tests for pick_album_thumbnail function."""
