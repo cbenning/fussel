@@ -24,6 +24,7 @@ services:
       - PARALLEL_TASKS=${PARALLEL_TASKS:-4}
       - OVERWRITE=${OVERWRITE:-False}
       - EXIF_TRANSPOSE=${EXIF_TRANSPOSE:-False}
+      - JPEG_QUALITY=${JPEG_QUALITY:-75}
       - ALLOW_DOWNLOAD=${ALLOW_DOWNLOAD:-True}
 
       # Album options

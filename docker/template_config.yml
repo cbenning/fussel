@@ -22,6 +22,10 @@ gallery:
   # Default: exif_transpose: False
   exif_transpose: {{ EXIF_TRANSPOSE | default('False', true) }}
 
+  # JPEG quality of the resized copies (1-95). Higher is sharper but larger.
+  # Default: 75
+  jpeg_quality: {{ JPEG_QUALITY | default(75, true) }}
+
   # Allow users to download original quality photos from the photo modal
   # Default: True
   allow_download: {{ ALLOW_DOWNLOAD | default('True', true) }}
