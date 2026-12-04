@@ -16,6 +16,7 @@ import Modal from 'react-modal';
 import { Link } from "react-router";
 import "./Collection.css";
 import TimelineScrollbar from "./TimelineScrollbar";
+import Icon from "./Icon";
 
 Modal.setAppElement('#app');
 
@@ -1088,14 +1089,14 @@ class Collection extends Component {
                 {isPhotos ? (
                   // For Photos view, just show the title without subheading
                   <li className="is-active">
-                    <i className="fas fa-images fa-lg"></i>
+                    <Icon name="images" className="fa-lg" />
                     <span className="title is-5">&nbsp;&nbsp;{this.title(collectionType)}</span>
                   </li>
                 ) : (
                   // For Albums/People, show the collection type and subheading
                   <>
                     <li>
-                      <i className="fas fa-book fa-lg"></i>
+                      <Icon name="book" className="fa-lg" />
                       <Link className="title is-5" to={"/collections/" + collectionType}>&nbsp;&nbsp;{this.title(collectionType)}</Link>
                     </li>
                     <li className="is-active">
@@ -1155,7 +1156,7 @@ class Collection extends Component {
                         : `${this.state.selectedPeople.length} ${this.state.selectedPeople.length === 1 ? 'person' : 'people'} selected`
                       }
                       <span style={{ position: 'absolute', right: '0.625em', top: '50%', transform: 'translateY(-50%)' }}>
-                        <i className={`fas fa-chevron-${this.state.peopleFilterOpen ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }}></i>
+                        <Icon name={`chevron-${this.state.peopleFilterOpen ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }} />
                       </span>
                     </button>
                     {this.state.peopleFilterOpen && (
@@ -1419,45 +1420,45 @@ class Collection extends Component {
         >
           <button className="button is-text modal-close-button" onClick={this.closeModal} >
             <span className="icon is-small">
-              <i className="fas fa-times"></i>
+              <Icon name="times" />
             </span>
           </button>
           <div className="modal-info-bar">
             <span className="photo-counter">{this.state.currentPhotoIndex + 1} / {totalPhotos}</span>
             <button className="button is-text modal-info-button" onClick={this.handleZoomIn} title="Zoom in (+)">
               <span className="icon is-small">
-                <i className="fas fa-search-plus"></i>
+                <Icon name="search-plus" />
               </span>
             </button>
             <button className="button is-text modal-info-button" onClick={this.handleZoomOut} title="Zoom out (-)">
               <span className="icon is-small">
-                <i className="fas fa-search-minus"></i>
+                <Icon name="search-minus" />
               </span>
             </button>
             {this.state.zoomLevel > 1.0 && (
               <button className="button is-text modal-info-button" onClick={this.handleResetZoom} title="Reset zoom (Escape)">
                 <span className="icon is-small">
-                  <i className="fas fa-compress"></i>
+                  <Icon name="compress" />
                 </span>
               </button>
             )}
             {currentPhoto && currentPhoto.faces && currentPhoto.faces.length > 0 && (
               <button className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`} onClick={this.toggleFaceTags} title="Toggle face tags">
                 <span className="icon is-small">
-                  <i className="fas fa-user-friends"></i>
+                  <Icon name="user-friends" />
                 </span>
               </button>
             )}
             {site_data.allow_download && currentPhoto && (
               <button className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
                 <span className="icon is-small">
-                  <i className="fas fa-download"></i>
+                  <Icon name="download" />
                 </span>
               </button>
             )}
             <button className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`} onClick={this.togglePhotoInfo} title="Toggle photo info">
               <span className="icon is-small">
-                <i className="fas fa-info-circle"></i>
+                <Icon name="info-circle" />
               </span>
             </button>
           </div>
@@ -1626,7 +1627,7 @@ class Collection extends Component {
             <div className="photo-info-panel">
               <div className="photo-info-panel-header">
                 <button className="photo-info-panel-close" onClick={this.togglePhotoInfo} title="Close info panel">
-                  <i className="fas fa-times"></i>
+                  <Icon name="times" />
                 </button>
                 <span className="photo-info-panel-title">Info</span>
               </div>
