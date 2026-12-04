@@ -219,3 +219,59 @@ describe('Collection', () => {
     // Note: This test depends on the actual data structure
   });
 });
+
+// Tracks live listeners per target the way the DOM dedupes them
+// (type + capture flag + listener), so leaks show up as a growing count.
+function trackListeners() {
+  const live = new Map();
+  const ids = new WeakMap();
+  let nextId = 0;
+  const idOf = (fn) => {
+    if (!ids.has(fn)) ids.set(fn, ++nextId);
+    return ids.get(fn);
+  };
+  const keyOf = (type, fn, opts) =>
+    `${type}|${typeof opts === 'boolean' ? opts : !!(opts && opts.capture)}|${idOf(fn)}`;
+  const add = EventTarget.prototype.addEventListener;
+  const remove = EventTarget.prototype.removeEventListener;
+  vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, fn, opts) {
+    if (!live.has(this)) live.set(this, new Set());
+    live.get(this).add(keyOf(type, fn, opts));
+    return add.call(this, type, fn, opts);
+  });
+  vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(function (type, fn, opts) {
+    live.get(this)?.delete(keyOf(type, fn, opts));
+    return remove.call(this, type, fn, opts);
+  });
+  return (target, type) => [...(live.get(target) || [])].filter((k) => k.startsWith(`${type}|`)).length;
+}
+
+describe('Collection viewer pan listeners', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps a single press listener on the zoomed image across re-renders', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const countListeners = trackListeners();
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    const img = document.querySelector('.swiper-image[data-slug="beach-photo"]');
+    fireEvent.doubleClick(img);
+    expect(img).toHaveClass('zoomed');
+
+    // A drag re-renders on press and on every move.
+    fireEvent.pointerDown(img, { clientX: 10, clientY: 10 });
+    for (let i = 0; i < 5; i++) {
+      fireEvent.pointerMove(document, { clientX: 10 + i, clientY: 10 });
+    }
+    fireEvent.pointerUp(document);
+
+    expect(countListeners(img, 'pointerdown')).toBeLessThanOrEqual(1);
+    expect(countListeners(img, 'mousedown')).toBeLessThanOrEqual(1);
+  });
+});
