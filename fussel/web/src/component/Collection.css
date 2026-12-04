@@ -506,11 +506,6 @@ Keep an eye on the ticket and maybe one day I can remove this */
   }
 }
 
-/* Prevent body scrolling when modal is open */
-body.noscroll {
-  overflow: hidden !important;
-}
-
 /* react-photo-album styling to ensure full width */
 [class*="react-photo-album"] {
   width: 100% !important;
