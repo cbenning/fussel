@@ -3,9 +3,17 @@ import Navbar from "./Navbar";
 import Collections from "./Collections";
 import Collection from "./Collection";
 import NotFound from "./NotFound";
+import RouteErrorBoundary from "./ErrorBoundary";
 import { site_data } from "../gallery.js"
-import { Routes, Route } from "react-router";
+import { Routes, Route, useParams } from "react-router";
 import { Helmet, HelmetProvider } from "react-helmet-async";
+
+// Renders its children only for a collection type that exists and is enabled
+// (albums or people; photos has its own routes), and Not Found otherwise.
+function EnabledCollectionType({ enabled, children }) {
+  const { collectionType } = useParams();
+  return enabled[collectionType] ? children : <NotFound />;
+}
 
 export default class App extends Component {
 
@@ -14,6 +22,21 @@ export default class App extends Component {
   }
 
   render() {
+    const albums = !!site_data.albums_enabled;
+    const photos = !!site_data.photos_enabled;
+    const people = !!site_data.people_enabled;
+    const collectionTypes = { albums, people };
+
+    // The first enabled view is the home page
+    let index = <NotFound />;
+    if (albums) {
+      index = <Collections collectionType="albums" />;
+    } else if (photos) {
+      index = <Collection />;
+    } else if (people) {
+      index = <Collections collectionType="people" />;
+    }
+
     return (
       <HelmetProvider>
       <div>
@@ -21,19 +44,21 @@ export default class App extends Component {
           <title>{site_data['site_name']}</title>
         </Helmet>
         <Routes>
-          <Route path="/" element={<Navbar hasPeople={site_data.people_enabled} hasAlbums={site_data.albums_enabled} hasPhotos={site_data.photos_enabled} />}>
-            <Route index element={<Collections collectionType="albums" />} />
-            <Route path="collections/photos" element={<Collection />} />
-            <Route path="collections/photos/:albumSlug/:image" element={<Collection />} />
-            <Route path="collections/photos/:image" element={<Collection />} />
-            <Route path="collections/:collectionType" element={<Collections />} />
-            <Route path="collections/:collectionType/:collection" element={<Collection />} />
-            <Route path="collections/:collectionType/:collection/:image" element={<Collection />} />
+          <Route path="/" element={<Navbar hasPeople={people} hasAlbums={albums} hasPhotos={photos} />}>
+            <Route element={<RouteErrorBoundary />}>
+              <Route index element={index} />
+              {photos && <Route path="collections/photos" element={<Collection />} />}
+              {photos && <Route path="collections/photos/:albumSlug/:image" element={<Collection />} />}
+              {photos && <Route path="collections/photos/:image" element={<Collection />} />}
+              <Route path="collections/:collectionType" element={<EnabledCollectionType enabled={collectionTypes}><Collections /></EnabledCollectionType>} />
+              <Route path="collections/:collectionType/:collection" element={<EnabledCollectionType enabled={collectionTypes}><Collection /></EnabledCollectionType>} />
+              <Route path="collections/:collectionType/:collection/:image" element={<EnabledCollectionType enabled={collectionTypes}><Collection /></EnabledCollectionType>} />
 
-            {/* Using path="*"" means "match anything", so this route
-                  acts like a catch-all for URLs that we don't have explicit
-                  routes for. */}
-            <Route path="*" element={<NotFound />} />
+              {/* Using path="*"" means "match anything", so this route
+                    acts like a catch-all for URLs that we don't have explicit
+                    routes for. */}
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Route>
 
         </Routes>
