@@ -746,7 +746,8 @@ class Albums:
 
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
-        entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
+        # Sorted, so albums whose names slugify the same get the same slugs on every run
+        entries = list(map(lambda e: os.path.join(root_path, e), sorted(os.listdir(root_path))))
         paths = list(filter(lambda e: is_supported_album(e), entries))
 
         for album_path in paths:
