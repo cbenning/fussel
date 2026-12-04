@@ -23,6 +23,8 @@ gallery:
   exif_transpose: {{ EXIF_TRANSPOSE | default('False', true) }}
 
   # Allow users to download original quality photos from the photo modal
+  # When set to False, originals are not copied into the site at all (copies left by
+  # an earlier run are deleted). Visitors can still save the resized images they are shown.
   # Default: True
   allow_download: {{ ALLOW_DOWNLOAD | default('True', true) }}
 
@@ -46,7 +48,8 @@ gallery:
     enable: {{ FACE_TAG_ENABLE | default('True', true) }}
 
   watermark:
-    # Enable placement of watermark in bottom right corner of photos.
+    # Enable placement of watermark in bottom right corner of every resized photo
+    # (thumbnails and display sizes). Original downloads are never watermarked.
     # Default: True
     enable: {{ WATERMARK_ENABLE | default('True', true) }}
 

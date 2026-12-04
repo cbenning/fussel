@@ -198,7 +198,7 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | Feature | JPEG | PNG | GIF | AVIF | WebP |
 |---------|------|-----|-----|------|------|
 | Thumbnails and resized sizes | Yes | Yes | Partial (first frame only) | Yes | Partial (first frame only if animated) |
-| Original download | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
+| Original download (if `allow_download`) | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
 | Face tags (XMP) and People galleries | Yes | Yes (if XMP embedded) | No (skipped) | Yes (if XMP embedded) | Yes (if XMP embedded) |
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
@@ -227,6 +227,8 @@ gallery:
   exif_transpose: False              # Use EXIF rotation data
   allow_download: True               # Allow downloading original photos
 ```
+
+With `allow_download: False`, original files are not copied into the site at all, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. This keeps your full-resolution originals private, but it does not stop visitors from saving the resized images they are shown (up to the largest `photo_sizes` entry, 1600px wide by default), for example with the browser's developer tools or a screenshot.
 
 ### Album Settings
 
@@ -266,6 +268,8 @@ gallery:
     path: "web/src/images/fussel-watermark.png"  # Watermark image
     size_ratio: 0.3                  # Watermark size (0.0-1.0)
 ```
+
+The watermark is drawn on every resized copy: the thumbnails and every display size. Original downloads (`allow_download: True`) are never watermarked. A watermark marks the photos as yours. It does not stop anyone copying them, and it can be cropped or edited out. Changing watermark settings only affects newly generated images, so run once with `overwrite: True` to apply them to an existing gallery.
 
 ### Site Settings
 
