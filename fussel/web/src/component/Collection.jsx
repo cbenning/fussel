@@ -617,6 +617,14 @@ class Collection extends Component {
     }));
   }
 
+  handlePeopleFilterKeyDown = (e) => {
+    if (e.key === 'Escape' && this.state.peopleFilterOpen) {
+      e.stopPropagation();
+      this.setState({ peopleFilterOpen: false, peopleFilterSearch: '' });
+      this.peopleFilterRef?.querySelector('.people-filter-trigger')?.focus();
+    }
+  }
+
   handlePeopleFilterSearch = (e) => {
     this.setState({ peopleFilterSearch: e.target.value });
   }
@@ -833,6 +841,7 @@ class Collection extends Component {
     // Use capture phase to catch events before Swiper
     document.addEventListener('pointermove', this.handlePointerMove, { capture: true, passive: false });
     document.addEventListener('pointerup', this.handlePointerUp, { capture: true });
+    document.addEventListener('pointercancel', this.handlePointerUp, { capture: true });
     document.addEventListener('mousemove', this.handleMouseMove, { capture: true, passive: false });
     document.addEventListener('mouseup', this.handleMouseUp, { capture: true });
   }
@@ -894,6 +903,7 @@ class Collection extends Component {
       
       document.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
       document.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
+      document.removeEventListener('pointercancel', this.handlePointerUp, { capture: true });
       document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
       document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
     }
@@ -1099,7 +1109,7 @@ class Collection extends Component {
                       <Link className="title is-5" to={"/collections/" + collectionType}>&nbsp;&nbsp;{this.title(collectionType)}</Link>
                     </li>
                     <li className="is-active">
-                      <a className="title is-5">{collection_data["name"]}</a>
+                      <Link className="title is-5" to={"/collections/" + collectionType + "/" + collection} aria-current="page">{collection_data["name"]}</Link>
                     </li>
                   </>
                 )}
@@ -1127,11 +1137,13 @@ class Collection extends Component {
                   <div 
                     ref={el => this.peopleFilterRef = el}
                     className="people-filter-dropdown" 
+                    onKeyDown={this.handlePeopleFilterKeyDown}
                     style={{ position: 'relative', minWidth: '200px' }}
                   >
                     <button
                       type="button"
                       className="people-filter-trigger"
+                      aria-expanded={this.state.peopleFilterOpen}
                       onClick={(e) => {
                         e.stopPropagation();
                         this.togglePeopleFilter();
@@ -1400,6 +1412,7 @@ class Collection extends Component {
         <Modal
           isOpen={this.state.viewerIsOpen}
           onRequestClose={this.closeModal}
+          contentLabel="Photo viewer"
           preventScroll={true}
           
           style={{
@@ -1417,7 +1430,7 @@ class Collection extends Component {
             }
           }}
         >
-          <button className="button is-text modal-close-button" onClick={this.closeModal} >
+          <button className="button is-text modal-close-button" onClick={this.closeModal} aria-label="Close viewer" title="Close viewer">
             <span className="icon is-small">
               <i className="fas fa-times"></i>
             </span>
@@ -1551,6 +1564,7 @@ class Collection extends Component {
                   >
                     <img 
                       title={x.name} 
+                      alt={x.name}
                       src={x.src}
                       className={`swiper-image ${this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? 'zoomed' : ''}`}
                       data-slug={x.slug}
@@ -1559,7 +1573,9 @@ class Collection extends Component {
                       onDoubleClick={this.handleDoubleClick}
                       style={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? {
                         transform: `translate(calc(-50% + ${this.state.panX}px), calc(-50% + ${this.state.panY}px)) scale(${this.state.zoomLevel})`,
-                        transition: this._isDragging ? 'none' : 'transform 0.2s ease'
+                        transition: this._isDragging ? 'none' : 'transform 0.2s ease',
+                        // Panning is handled by the pointer handlers, so the browser must not scroll or zoom
+                        touchAction: 'none'
                       } : undefined}
                       ref={(imgEl) => {
                         // Attach native event listeners directly to bypass React/Swiper
