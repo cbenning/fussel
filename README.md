@@ -108,7 +108,8 @@ docker run \
 
 **Notes:**
 - Replace `<input-dir>` and `<output-dir>` with absolute paths to your directories
-- The `PGID` and `PUID` environment variables set the output folder permissions to match your user, preventing root-owned files
+- The `PGID` and `PUID` environment variables make the container generate the gallery as your user, so the output files belong to you, preventing root-owned files
+- Instead of `PUID`/`PGID` you can run the container as your user with `--user $(id -u):$(id -g)`. The output folder must then already exist and be writable by you
 - After the container completes, your generated gallery will be in `<output-dir>`
 
 See [Docker Configuration](#-docker-configuration) below for all available options.
