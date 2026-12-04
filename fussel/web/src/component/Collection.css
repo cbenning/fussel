@@ -421,6 +421,16 @@ Keep an eye on the ticket and maybe one day I can remove this */
 
 .people-filter-trigger {
   position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 0.375em 2.5em 0.375em 0.625em;
+  font-size: 0.875rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  min-height: 2.25em;
 }
 
 .people-filter-dropdown-menu {
@@ -437,6 +447,25 @@ Keep an eye on the ticket and maybe one day I can remove this */
   max-height: 300px;
   display: flex;
   flex-direction: column;
+}
+
+.people-filter-search {
+  padding: 8px;
+  border-bottom: 1px solid #dbdbdb;
+}
+
+.people-filter-option {
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.15s;
+}
+
+.people-filter-option:hover,
+.people-filter-option.is-selected {
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -463,14 +492,14 @@ Keep an eye on the ticket and maybe one day I can remove this */
   }
   
   .people-filter-trigger {
-    background-color: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(255, 255, 255, 0.2) !important;
-    color: rgba(255, 255, 255, 0.9) !important;
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.9);
   }
   
   .people-filter-dropdown-menu {
-    background-color: #1a1a1a !important;
-    border-color: rgba(255, 255, 255, 0.2) !important;
+    background-color: #1a1a1a;
+    border-color: rgba(255, 255, 255, 0.2);
   }
   
   .people-filter-dropdown-menu input {
@@ -483,26 +512,23 @@ Keep an eye on the ticket and maybe one day I can remove this */
     color: rgba(255, 255, 255, 0.5) !important;
   }
   
-  .people-filter-dropdown-menu > div > div {
-    color: rgba(255, 255, 255, 0.9) !important;
+  .people-filter-option {
+    color: rgba(255, 255, 255, 0.9);
   }
   
-  .people-filter-dropdown-menu > div > div:hover {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-  }
-  
-  .people-filter-dropdown-menu > div > div[style*="background-color: rgba(0, 0, 0, 0.05)"] {
-    background-color: rgba(255, 255, 255, 0.1) !important;
+  .people-filter-option:hover,
+  .people-filter-option.is-selected {
+    background-color: rgba(255, 255, 255, 0.1);
   }
 }
 
 .people-filter-trigger:hover {
-  border-color: rgba(0, 0, 0, 0.3) !important;
+  border-color: rgba(0, 0, 0, 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
   .people-filter-trigger:hover {
-    border-color: rgba(255, 255, 255, 0.3) !important;
+    border-color: rgba(255, 255, 255, 0.3);
   }
 }
 
