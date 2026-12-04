@@ -72,6 +72,7 @@ def test_defaults_when_nothing_is_set():
         assert lookup(config, STRING_VARS[var]) == expected, var
     assert config["gallery"]["overwrite"] is False
     assert config["gallery"]["exif_transpose"] is False
+    assert config["gallery"]["jpeg_quality"] == 75
     assert config["gallery"]["parallel_tasks"] == 1
     assert config["gallery"]["albums"]["recursive"] is True
     assert config["gallery"]["people"]["enable"] is True
@@ -89,6 +90,7 @@ def test_non_string_values_keep_their_type():
         WATERMARK_ENABLE="False",
         WATERMARK_SIZE_RATIO="0.5",
         PARALLEL_TASKS="4",
+        JPEG_QUALITY="90",
     )
 
     assert config["gallery"]["overwrite"] is True
@@ -99,6 +101,7 @@ def test_non_string_values_keep_their_type():
     assert config["gallery"]["watermark"]["enable"] is False
     assert config["gallery"]["watermark"]["size_ratio"] == 0.5
     assert config["gallery"]["parallel_tasks"] == 4
+    assert config["gallery"]["jpeg_quality"] == 90
 
 
 @pytest.mark.parametrize("value", AWKWARD_STRINGS)

@@ -203,6 +203,8 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
 | EXIF transpose | Yes | Partial (only if EXIF orientation present) | No | Partial (only if EXIF orientation present) | Partial (only if EXIF orientation present) |
+| Orientation kept without transpose | Yes | No | No | No | No |
+| Colour (ICC) profile kept in resized copies | Yes | Yes | No | Yes | Yes |
 | Watermark | Yes | Yes | Yes | Yes | Yes |
 
 **What happens when a feature is unsupported:**
@@ -225,6 +227,7 @@ gallery:
   overwrite: False                   # Force rebuild all photos
   parallel_tasks: 4                  # Parallel processing workers
   exif_transpose: False              # Use EXIF rotation data
+  jpeg_quality: 75                   # JPEG quality of resized copies (1-95)
   allow_download: True               # Allow downloading original photos
 ```
 
@@ -288,6 +291,7 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `PARALLEL_TASKS` - Number of parallel workers (default: 1)
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
+- `JPEG_QUALITY` - JPEG quality of resized copies, 1-95 (default: 75)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
@@ -309,6 +313,7 @@ docker run \
   -e PARALLEL_TASKS="4" \
   -e OVERWRITE="False" \
   -e EXIF_TRANSPOSE="False" \
+  -e JPEG_QUALITY="75" \
   -e ALLOW_DOWNLOAD="True" \
   -e RECURSIVE="True" \
   -e RECURSIVE_NAME_PATTERN="{parent_album} > {album}" \

@@ -605,8 +605,14 @@ class Photo:
         try:
             with Image.open(new_original_photo) as im:
                 width, height = im.size
-                # EXIF orientations 5-8 are 90 degree rotations, so transposed output has width and height swapped
-                if Config.instance().exif_transpose and im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
+                orientation = im.getexif().get(Base.Orientation)
+                # Without transposing, JPEG copies keep the Orientation tag so browsers rotate them
+                keep_orientation = (
+                    not Config.instance().exif_transpose and expected_format == "JPEG" and orientation in range(2, 9)
+                )
+                # EXIF orientations 5-8 are 90 degree rotations, so the displayed copy has width and height swapped
+                turned = orientation in (5, 6, 7, 8) and (Config.instance().exif_transpose or keep_orientation)
+                if turned:
                     width, height = height, width
                 original_size = (width, height)
         except UnidentifiedImageError as e:
@@ -637,10 +643,21 @@ class Photo:
             # Sizes larger than the photo all map to the same file, so skip one already written in this run
             if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
                 with Image.open(new_original_photo) as im:
+                    save_options = {"icc_profile": im.info.get("icc_profile")}
+                    thumbnail_size = new_size
                     if Config.instance().exif_transpose:
                         im = ImageOps.exif_transpose(im)
-                    im.thumbnail(new_size)
-                    im.save(new_sub_photo)
+                    elif turned:
+                        # The stored pixels are turned 90 degrees from how the copy displays
+                        thumbnail_size = (new_size[1], new_size[0])
+                    if expected_format == "JPEG":
+                        save_options["quality"] = Config.instance().jpeg_quality
+                        if keep_orientation:
+                            exif = Image.Exif()
+                            exif[Base.Orientation] = orientation
+                            save_options["exif"] = exif
+                    im.thumbnail(thumbnail_size)
+                    im.save(new_sub_photo, **save_options)
                 generated.add(new_sub_photo)
             largest_generated = new_sub_photo in generated
             srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
@@ -651,7 +668,9 @@ class Photo:
         if Config.instance().watermark_enabled and largest_generated:
             with Image.open(Config.instance().watermark_path) as watermark_im:
                 print(" ------> Adding watermark")
-                apply_watermark(largest_src, watermark_im, Config.instance().watermark_ratio)
+                apply_watermark(
+                    largest_src, watermark_im, Config.instance().watermark_ratio, Config.instance().jpeg_quality
+                )
 
         # Construct original photo path for downloads
         original_filename = "original_%s%s" % (os.path.basename(slug), extract_extension(photo))

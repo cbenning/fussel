@@ -17,8 +17,14 @@ gallery:
   parallel_tasks: 1
 
   # Attempt to orient the photo based on embedded EXIF data
+  # When False, resized JPEG copies keep the EXIF orientation tag, so browsers still
+  # show them the right way up. Other formats are shown as stored.
   # Default: exif_transpose: False
   exif_transpose: False
+
+  # JPEG quality of the resized copies (1-95). Higher is sharper but larger.
+  # Default: 75
+  jpeg_quality: 75
 
   # Allow users to download original quality photos from the photo modal
   # When set to False, prevents right-click save and drag-to-save, but determined
