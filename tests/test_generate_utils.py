@@ -649,6 +649,30 @@ def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpos
         assert (thumb.width > thumb.height) == (photo.width > photo.height)
 
 
+def test_process_photo_src_set_is_keyed_by_width_with_custom_sizes(tmp_path):
+    """srcSet maps "<width>w" to a single URL string, for whatever gallery.photo_sizes is set to."""
+    Image.new("RGB", (1000, 500)).save(tmp_path / "photo.jpg")
+
+    with patch("fussel.generator.generate.Config") as mock_config:
+        mock_config.instance.return_value.configure_mock(
+            overwrite=True,
+            watermark_enabled=False,
+            people_enabled=False,
+            exif_transpose=False,
+            photo_sizes=[(300, 300), (600, 600), (2000, 2000)],
+        )
+        photo = Photo.process_photo("/ext", str(tmp_path / "photo.jpg"), "photo.jpg", "photo", str(tmp_path), None)
+
+    # The 2000px size is larger than the photo, so it is the photo's own width
+    assert photo.srcSet == {
+        "300w": "/ext/300x150_photo.jpg",
+        "600w": "/ext/600x300_photo.jpg",
+        "1000w": "/ext/1000x500_photo.jpg",
+    }
+    assert photo.thumb == "/ext/300x150_photo.jpg"
+    assert photo.src == "/ext/1000x500_photo.jpg"
+
+
 @pytest.mark.parametrize("image_format, extension", [("PNG", ".jpg"), ("GIF", ".jpeg"), ("JPEG", ".png")])
 def test_process_photo_skips_extension_format_mismatch(tmp_path, image_format, extension):
     """A file whose content doesn't match its extension is skipped with a clear message."""

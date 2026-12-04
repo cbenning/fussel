@@ -643,7 +643,8 @@ class Photo:
                     im.save(new_sub_photo)
                 generated.add(new_sub_photo)
             largest_generated = new_sub_photo in generated
-            srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
+            # Keyed like an HTML srcset width descriptor, e.g. "500w", using the generated image's real width
+            srcSet["%dw" % new_size[0]] = "%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))
 
         print(msg)
 

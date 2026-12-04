@@ -17,13 +17,16 @@ vi.mock('../gallery.js', () => ({
           name: 'Beach Photo',
           slug: 'beach-photo',
           src: '/path/to/beach.jpg',
-          srcSet: { '(500, 500)w': '/path/to/beach-500.jpg' }
+          // Built with custom gallery.photo_sizes, so there is no 500px size
+          thumb: '/path/to/beach-320.jpg',
+          srcSet: { '320w': '/path/to/beach-320.jpg', '1200w': '/path/to/beach.jpg' }
         },
         {
           name: 'Mountain Photo',
           slug: 'mountain-photo',
           src: '/path/to/mountain.jpg',
-          srcSet: { '(500, 500)w': '/path/to/mountain-500.jpg' }
+          thumb: '/path/to/mountain-500.jpg'
+          // No srcSet: the grid must not depend on it
         }
       ]
     }
@@ -126,10 +129,21 @@ describe('Collection', () => {
 
     const beachImage = screen.getByAltText('Beach Photo');
     expect(beachImage).toBeInTheDocument();
-    expect(beachImage).toHaveAttribute('src', '/path/to/beach-500.jpg');
+    expect(beachImage).toHaveAttribute('src', '/path/to/beach-320.jpg');
 
     const mountainImage = screen.getByAltText('Mountain Photo');
     expect(mountainImage).toBeInTheDocument();
+  });
+
+  it('uses the thumb field for grid thumbnails whatever the photo sizes', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByAltText('Beach Photo')).toHaveAttribute('src', '/path/to/beach-320.jpg');
+    expect(screen.getByAltText('Mountain Photo')).toHaveAttribute('src', '/path/to/mountain-500.jpg');
   });
 
   it('should open modal when photo is clicked', () => {
