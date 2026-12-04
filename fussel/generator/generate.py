@@ -703,6 +703,13 @@ def _process_photo(t):
             f"[yellow]Skipping processing of image file[/yellow] [magenta]{photo_file}[/magenta] Reason: [red]{str(e)}[/red]"
         )
         return (photo_file, None, [])
+    except Exception as e:
+        # One unreadable or unwritable photo must not end the build for every other photo
+        print(
+            f"[yellow]Skipping processing of image file[/yellow] [magenta]{photo_file}[/magenta] "
+            f"Reason: [red]unexpected {type(e).__name__}: {e}[/red]"
+        )
+        return (photo_file, None, [])
 
 
 def _init_worker(yaml_config):
