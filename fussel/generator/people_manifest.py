@@ -67,7 +67,7 @@ def build_people_manifest(people, max_photos=DEFAULT_PEOPLE_MANIFEST_PHOTOS):
 
 
 def write_people_manifest(public_dir, people, enabled, max_photos=DEFAULT_PEOPLE_MANIFEST_PHOTOS):
-    """Write people.json into the web app's public folder, or remove a stale one when people are off."""
+    """Write people.json into the site output folder, or remove a stale one when people are off."""
     path = os.path.join(public_dir, MANIFEST_NAME)
     if not enabled:
         try:
