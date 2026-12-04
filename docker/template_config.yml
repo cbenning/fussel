@@ -26,6 +26,13 @@ gallery:
   # Default: True
   allow_download: {{ ALLOW_DOWNLOAD | default('True', true) }}
 
+  exif:
+    # Publish each photo's GPS location. When False, the location is left out of the
+    # info panel and removed from the original copies offered for download (from EXIF
+    # and XMP). Resized copies never carry it.
+    # Default: False
+    gps: {{ EXIF_GPS | default('False', true) }}
+
   albums:
     # Recursively process sub-folders as albums
     # Default: recursive: True

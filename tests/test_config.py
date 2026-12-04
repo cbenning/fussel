@@ -255,6 +255,28 @@ class TestConfigInitialization:
 
         assert instance.photo_sizes == [(320, 320), (640, 640)]
 
+    def test_exif_gps_is_off_by_default(self):
+        mock_yaml_config = Mock()
+        mock_yaml_config.getKey = Mock(
+            side_effect=lambda key, default=None: {"gallery.input_path": "/in"}.get(key, default)
+        )
+
+        Config.init(mock_yaml_config)
+
+        assert Config.instance().exif_gps is False
+
+    def test_exif_gps_can_be_enabled(self):
+        mock_yaml_config = Mock()
+        mock_yaml_config.getKey = Mock(
+            side_effect=lambda key, default=None: {"gallery.input_path": "/in", "gallery.exif.gps": True}.get(
+                key, default
+            )
+        )
+
+        Config.init(mock_yaml_config)
+
+        assert Config.instance().exif_gps is True
+
 
 class TestResolveWatermarkPath:
     def test_default_path_finds_bundled_watermark_from_any_directory(self, tmp_path, monkeypatch):

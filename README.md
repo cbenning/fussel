@@ -226,7 +226,11 @@ gallery:
   parallel_tasks: 4                  # Parallel processing workers
   exif_transpose: False              # Use EXIF rotation data
   allow_download: True               # Allow downloading original photos
+  exif:
+    gps: False                       # Publish GPS location (info panel and downloaded originals)
 ```
+
+GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and removes it from the original copies offered for download, from both EXIF and XMP. JPEG originals that have a location are re-saved with their own quantization tables, so the picture does not visibly change, but IPTC and comment blocks are dropped. PNG, WebP and AVIF originals are patched in place without re-encoding. A photo whose location cannot be removed safely (for example GPS in compressed PNG text) is skipped with a warning. Resized copies never carry a location.
 
 ### Album Settings
 
@@ -289,6 +293,7 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
+- `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
 - `SITE_TITLE` - Gallery title (default: "Fussel Gallery")
@@ -310,6 +315,7 @@ docker run \
   -e OVERWRITE="False" \
   -e EXIF_TRANSPOSE="False" \
   -e ALLOW_DOWNLOAD="True" \
+  -e EXIF_GPS="False" \
   -e RECURSIVE="True" \
   -e RECURSIVE_NAME_PATTERN="{parent_album} > {album}" \
   -e FACE_TAG_ENABLE="True" \
@@ -417,6 +423,10 @@ fussel/
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
+
+## ⬆️ Upgrading: GPS location is now off by default
+
+Earlier versions published each photo's GPS location in the info panel and in the original files offered for download. Fussel now leaves it out unless you set `gallery.exif.gps: True` (Docker: `EXIF_GPS=True`). The next run also removes the location from originals copied by earlier versions, so you do not need `overwrite: True`. Copies of your gallery already uploaded elsewhere keep the location until you upload the new output.
 
 ## ⬆️ Upgrading a clone from Yarn to npm
 

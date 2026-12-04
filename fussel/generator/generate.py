@@ -21,8 +21,10 @@ from .util import (
     apply_watermark,
     calculate_face_crop_dimensions,
     calculate_new_size,
+    copy_without_gps,
     extract_extension,
     find_unique_slug,
+    has_gps,
     is_supported_album,
     is_supported_photo,
     pick_album_thumbnail,
@@ -597,10 +599,23 @@ class Photo:
                 message=f"{actual_format} image found but file has a {extension} extension, rename it to match"
             )
 
-        # Only copy if overwrite explicitly asked for or if doesn't exist
-        if Config.instance().overwrite or not os.path.exists(new_original_photo):
+        # Only copy if overwrite explicitly asked for or if doesn't exist, or to remove GPS from an earlier copy
+        keep_gps = Config.instance().exif_gps
+        if (
+            Config.instance().overwrite
+            or not os.path.exists(new_original_photo)
+            or (not keep_gps and has_gps(new_original_photo))
+        ):
             print(f" ----> Copying to [magenta]{new_original_photo}[/magenta]")
-            shutil.copyfile(photo, new_original_photo)
+            if keep_gps:
+                shutil.copyfile(photo, new_original_photo)
+            elif not copy_without_gps(photo, new_original_photo):
+                if os.path.exists(new_original_photo):
+                    os.remove(new_original_photo)
+                raise PhotoProcessingFailure(
+                    message="cannot remove the GPS location from this file safely. "
+                    "Set gallery.exif.gps to True to publish it with its location"
+                )
 
         try:
             with Image.open(new_original_photo) as im:
@@ -668,6 +683,8 @@ class Photo:
             original_src,
             date_str,
         )
+        if not Config.instance().exif_gps:
+            exif_data.pop("gps", None)
         photo_obj.exif = exif_data
 
         # Faces
