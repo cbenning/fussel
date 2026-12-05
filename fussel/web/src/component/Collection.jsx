@@ -176,7 +176,7 @@ export class FaceTagOverlay extends Component {
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
-                  // Close the viewer and go to the person's gallery in one history entry
+                  // Close the viewer and go to the person's gallery
                   if (onLeaveViewer) {
                     onLeaveViewer(`/collections/people/${face.slug}`);
                   } else if (navigate) {
@@ -343,9 +343,9 @@ class Collection extends Component {
     this.leaveViewer(url);
   };
 
-  // Close the viewer and go to url, pushing a single history entry
-  leaveViewer = (url) => {
-    this.props.navigate(url);
+  // Close the viewer and go to url
+  leaveViewer = (...to) => {
+    this.props.navigate(...to);
     this.setState({
       viewerIsOpen: false
     })
@@ -354,6 +354,12 @@ class Collection extends Component {
     if (page) {
       page.classList.remove('noscroll');
     }
+  };
+
+  // Follow a link out of the viewer. It replaces the photo's history entry, so
+  // Back returns to the grid and not to a photo URL with no viewer.
+  followViewerLink = (url) => {
+    this.leaveViewer(url, { replace: true });
   };
 
   title = (collectionType) => {
@@ -1428,7 +1434,7 @@ class Collection extends Component {
                         originalWidth={x.width} 
                         originalHeight={x.height}
                         navigate={this.props.navigate}
-                        onLeaveViewer={this.leaveViewer}
+                        onLeaveViewer={this.followViewerLink}
                       />
                     )}
                   </div>
@@ -1475,7 +1481,7 @@ class Collection extends Component {
                           onClick={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            this.leaveViewer(`/collections/albums/${currentPhoto.albumSlug}`);
+                            this.followViewerLink(`/collections/albums/${currentPhoto.albumSlug}`);
                           }}
                         >
                           {albums_data[currentPhoto.albumSlug].name}
@@ -1495,7 +1501,7 @@ class Collection extends Component {
                             onClick={(e) => {
                               e.stopPropagation();
                               e.preventDefault();
-                              this.leaveViewer(`/collections/people/${person.slug}`);
+                              this.followViewerLink(`/collections/people/${person.slug}`);
                             }}
                           >
                             {person.name}

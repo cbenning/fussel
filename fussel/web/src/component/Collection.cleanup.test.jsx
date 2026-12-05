@@ -84,14 +84,14 @@ describe('Collection robustness', () => {
     expect(swiperProps.current.hashNavigation).toMatchObject({ replaceState: true });
   });
 
-  describe('links that leave the viewer push a single history entry', () => {
+  describe('links that leave the viewer replace the photo history entry', () => {
     it('album link in the info panel', () => {
       vi.useFakeTimers(FAKE_ALL);
       openViewer();
       fireEvent.click(screen.getByTitle('Toggle photo info'));
       fireEvent.click(screen.getByText('Vacation 2024'));
       act(() => vi.runAllTimers());
-      expect(mockNavigate.mock.calls).toEqual([['/collections/albums/vacation-2024']]);
+      expect(mockNavigate.mock.calls).toEqual([['/collections/albums/vacation-2024', { replace: true }]]);
       expect(screen.queryByTestId('modal')).not.toBeInTheDocument();
     });
 
@@ -101,7 +101,7 @@ describe('Collection robustness', () => {
       fireEvent.click(screen.getByTitle('Toggle photo info'));
       fireEvent.click(screen.getByText('Ada'));
       act(() => vi.runAllTimers());
-      expect(mockNavigate.mock.calls).toEqual([['/collections/people/ada']]);
+      expect(mockNavigate.mock.calls).toEqual([['/collections/people/ada', { replace: true }]]);
     });
 
     it('face tag label', () => {
