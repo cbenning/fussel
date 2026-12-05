@@ -27,13 +27,14 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /src
 # Dependencies first, so this layer is reused until pyproject.toml or uv.lock change
+# --extra docker installs jinja2-cli, which generate_config.sh runs
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-editable --no-install-project
+RUN uv sync --locked --no-dev --extra docker --no-editable --no-install-project
 
 COPY README.md LICENSE ./
 COPY fussel/ fussel/
 COPY --from=web /src/fussel/web_dist/ fussel/web_dist/
-RUN uv sync --locked --no-dev --no-editable
+RUN uv sync --locked --no-dev --extra docker --no-editable
 
 # Stage 3: the runtime image, with Python and the virtualenv but no build tools
 FROM alpine:3.24
