@@ -246,7 +246,7 @@ class People:
                     box = calculate_face_crop_dimensions(im.size, face_size, face_position)
                     im_cropped = im.crop(box)
                     im_cropped.save(new_face_photo)
-                    person.src = "%s/%s" % (quote(external_path), quote(os.path.basename(new_face_photo)))
+                    person.src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
 
         return faces
 

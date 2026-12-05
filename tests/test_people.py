@@ -160,9 +160,19 @@ class TestFaceThumbnailUrl:
     def setup_method(self):
         People._instance = None
 
+    @pytest.mark.parametrize(
+        "external_path, url_path",
+        [
+            ("/my gallery/static/_gallery/albums/my-trip", "/my%20gallery/static/_gallery/albums/my-trip"),
+            (
+                "https://example.com:8443/my gallery/static/_gallery/albums/my-trip",
+                "https://example.com:8443/my%20gallery/static/_gallery/albums/my-trip",
+            ),
+        ],
+    )
     @patch("fussel.generator.generate.People.extract_faces")
     @patch("fussel.generator.generate.Image")
-    def test_face_crop_uses_photo_slug_and_quoted_url(self, mock_image, mock_extract):
+    def test_face_crop_uses_photo_slug_and_quoted_url(self, mock_image, mock_extract, external_path, url_path):
         mock_extract.return_value = [
             Face(name="Ada Lovelace", geometry=FaceGeometry(w="0.2", h="0.3", x="0.5", y="0.5"))
         ]
@@ -178,12 +188,12 @@ class TestFaceThumbnailUrl:
             original_src="/input/My Trip/My Photo #1.JPG",
             largest_src="/output/1600x1600_my-photo-1-jpg.jpg",
             output_path="/output",
-            external_path="/my gallery/static/_gallery/albums/my-trip",
+            external_path=external_path,
         )
 
         mock_img.save.assert_called_once_with("/output/ada-lovelace_my-photo-1-jpg.jpg")
         person = People.instance().people["Ada Lovelace"]
-        assert person.src == "/my%20gallery/static/_gallery/albums/my-trip/ada-lovelace_my-photo-1-jpg.jpg"
+        assert person.src == url_path + "/ada-lovelace_my-photo-1-jpg.jpg"
 
 
 class TestPeopleExtractFaces:
