@@ -414,6 +414,17 @@ class Collection extends Component {
     return photos.findIndex(p => p.slug === slug);
   }
 
+  // Swiper's own lookup takes the first slide with the URL's hash. People views
+  // can hold several photos with that URL, so stay on the current one if it matches.
+  getSlideIndexForHash = (swiper, hash) => {
+    const matches = (slide) => slide?.getAttribute('data-hash') === hash;
+    const current = this.state.currentPhotoIndex;
+    if (matches(swiper.slides[current])) {
+      return current;
+    }
+    return Math.max(0, Array.from(swiper.slides).findIndex(matches));
+  }
+
   handleSlideChange = (swiper) => {
     const newIndex = swiper.activeIndex;
     // Reset zoom when slide changes
@@ -1527,6 +1538,7 @@ class Collection extends Component {
             pagination={{ clickable: true, }}
             hashNavigation={{
               watchState: true,
+              getSlideIndex: this.getSlideIndexForHash,
             }}
             modules={[Keyboard, HashNavigation, Pagination, Navigation]}
             className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
