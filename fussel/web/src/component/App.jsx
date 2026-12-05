@@ -5,7 +5,7 @@ import Collection from "./Collection";
 import NotFound from "./NotFound";
 import RouteErrorBoundary from "./ErrorBoundary";
 import { site_data } from "../gallery.js"
-import { Routes, Route, useParams } from "react-router";
+import { Navigate, Routes, Route, useParams } from "react-router";
 import { Helmet, HelmetProvider } from "react-helmet-async";
 
 // Renders its children only for a collection type that exists and is enabled
@@ -32,7 +32,8 @@ export default class App extends Component {
     if (albums) {
       index = <Collections collectionType="albums" />;
     } else if (photos) {
-      index = <Collection />;
+      // The viewer closes when Back returns to the Photos URL, so use that URL
+      index = <Navigate to="/collections/photos" replace />;
     } else if (people) {
       index = <Collections collectionType="people" />;
     }

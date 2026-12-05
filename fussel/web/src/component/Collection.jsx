@@ -419,7 +419,8 @@ class Collection extends Component {
     // Use requestAnimationFrame to ensure slide transition is complete
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        const activeSlide = swiper.slides[newIndex];
+        // Back can close the viewer, destroying the Swiper, before this runs
+        const activeSlide = swiper.slides?.[newIndex];
         if (activeSlide) {
           const img = activeSlide.querySelector('.swiper-image');
           const container = activeSlide.querySelector('.swiper-slide-content');
