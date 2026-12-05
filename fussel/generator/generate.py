@@ -705,12 +705,24 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def _is_same_folder(a, b):
+    """True if both paths are the same folder, even through symlinks or two mount points of it.
+
+    Comparing path names is not enough: Docker mounts /input and /output separately, so one host folder
+    has two unrelated real paths inside the container.
+    """
+    try:
+        return os.path.samefile(a, b)
+    except OSError:  # one of them does not exist
+        return False
+
+
 def _is_output_dir(path):
     """True for the gallery's own output folder, which may sit inside the input folder.
 
     Without this check, every run imports the previous run's generated files as new albums.
     """
-    return os.path.realpath(path) == os.path.realpath(Config.instance().output_path)
+    return _is_same_folder(path, Config.instance().output_path)
 
 
 def _init_worker(yaml_config):
@@ -926,7 +938,7 @@ class SiteGenerator:
             raise SystemExit(1)
 
         # Generated folders would sit beside the albums and be imported as albums on the next run
-        if os.path.realpath(Config.instance().input_photos_dir) == os.path.realpath(Config.instance().output_path):
+        if _is_same_folder(Config.instance().input_photos_dir, Config.instance().output_path):
             print(
                 "[red]gallery.output_path must not be the same folder as gallery.input_path.[/red]\n"
                 "Use a separate folder for the site, for example a 'site' folder next to your photos."
