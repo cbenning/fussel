@@ -203,6 +203,39 @@ def test_invalid_watermark_size_ratios_are_rejected(value):
     assert "number" in stderr
 
 
+def test_every_template_variable_rejects_injected_keys():
+    template = (DOCKER_DIR / "template_config.yml").read_text()
+
+    for var in sorted(meta.find_undeclared_variables(Environment().parse(template))):
+        assert var in render_error(**{var: "1\n  input_path: /etc"})
+
+
+# EXIF_GPS (#284) and JPEG_QUALITY (#295) are inserted unquoted too, so they are checked here already.
+@pytest.mark.parametrize("value", ["yes", "1", "False\n  input_path: /etc"])
+def test_invalid_exif_gps_is_rejected(value):
+    stderr = render_error(EXIF_GPS=value)
+
+    assert "EXIF_GPS" in stderr
+    assert "True or False" in stderr
+
+
+@pytest.mark.parametrize("value", ["0", "96", "100", "-1", "75.5", "075", "high", "75\n", "75\n  input_path: /etc"])
+def test_invalid_jpeg_quality_is_rejected(value):
+    stderr = render_error(JPEG_QUALITY=value)
+
+    assert "JPEG_QUALITY" in stderr
+    assert "from 1 to 95" in stderr
+
+
+@pytest.mark.parametrize(
+    "var, value",
+    [("EXIF_GPS", v) for v in ("", "True", "False", "true", "false")]
+    + [("JPEG_QUALITY", v) for v in ("", "1", "9", "75", "90", "95")],
+)
+def test_valid_exif_gps_and_jpeg_quality_are_accepted(var, value):
+    render(**{var: value})
+
+
 @pytest.mark.parametrize("var", sorted(STRING_VARS))
 @pytest.mark.parametrize("newline", ["\n", "\r"])
 def test_newlines_in_strings_are_rejected(var, newline):
