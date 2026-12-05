@@ -712,6 +712,26 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def _is_same_folder(a, b):
+    """True if both paths are the same folder, even through symlinks or two mount points of it.
+
+    Comparing path names is not enough: Docker mounts /input and /output separately, so one host folder
+    has two unrelated real paths inside the container.
+    """
+    try:
+        return os.path.samefile(a, b)
+    except OSError:  # one of them does not exist
+        return False
+
+
+def _is_output_dir(path):
+    """True for the gallery's own output folder, which may sit inside the input folder.
+
+    Without this check, every run imports the previous run's generated files as new albums.
+    """
+    return _is_same_folder(path, Config.instance().output_path)
+
+
 def _init_worker(yaml_config):
     # Re-initialize Config in worker process
     Config.init(yaml_config)
@@ -747,7 +767,7 @@ class Albums:
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
         entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
-        paths = list(filter(lambda e: is_supported_album(e), entries))
+        paths = list(filter(lambda e: is_supported_album(e) and not _is_output_dir(e), entries))
 
         for album_path in paths:
             album_name = os.path.basename(album_path)
@@ -770,7 +790,7 @@ class Albums:
         os.makedirs(album_folder, exist_ok=True)
 
         entries = list(map(lambda e: os.path.join(album_dir, e), sorted(os.listdir(album_dir))))
-        dirs = list(filter(lambda e: is_supported_album(e), entries))
+        dirs = list(filter(lambda e: is_supported_album(e) and not _is_output_dir(e), entries))
         files = list(filter(lambda e: is_supported_photo(e), entries))
 
         unique_slugs_lock = RLock()
@@ -921,6 +941,14 @@ class SiteGenerator:
             print(
                 f"[red]Watermark image not found:[/red] [magenta]{Config.instance().watermark_path}[/magenta]\n"
                 "Set gallery.watermark.path to an existing image, or set gallery.watermark.enable to False."
+            )
+            raise SystemExit(1)
+
+        # Generated folders would sit beside the albums and be imported as albums on the next run
+        if _is_same_folder(Config.instance().input_photos_dir, Config.instance().output_path):
+            print(
+                "[red]gallery.output_path must not be the same folder as gallery.input_path.[/red]\n"
+                "Use a separate folder for the site, for example a 'site' folder next to your photos."
             )
             raise SystemExit(1)
 
