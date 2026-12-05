@@ -214,7 +214,13 @@ describe('Collection', () => {
 });
 
 describe('Collection grid images', () => {
-  it('passes our attributes to the react-photo-album images', () => {
+  it('passes our attributes to the react-photo-album images', async () => {
+    // Set the flag this test depends on; other tests may want another default
+    const { site_data } = await import('../gallery.js');
+    const allowDownload = site_data.allow_download;
+    site_data.allow_download = false;
+    onTestFinished(() => { site_data.allow_download = allowDownload; });
+
     render(
       <HashRouter>
         <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
@@ -227,7 +233,7 @@ describe('Collection grid images', () => {
     expect(beach).toHaveAttribute('data-photo-index', '0');
     expect(beach).toHaveAttribute('data-photo-slug', 'beach-photo');
     expect(mountain).toHaveAttribute('data-photo-index', '1');
-    // allow_download is off in the mocked site_data, so right-click is blocked.
+    // allow_download is off, so right-click is blocked.
     expect(fireEvent.contextMenu(beach)).toBe(false);
   });
 });
