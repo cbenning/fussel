@@ -2,6 +2,7 @@
 
 import json
 import os
+import posixpath
 import shutil
 from dataclasses import dataclass
 from datetime import datetime
@@ -26,6 +27,7 @@ from .util import (
     is_supported_album,
     is_supported_photo,
     pick_album_thumbnail,
+    quote_url,
 )
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -236,11 +238,15 @@ class People:
                 with Image.open(largest_src) as im:
                     face_size = face.geometry.w, face.geometry.h
                     face_position = face.geometry.x, face.geometry.y
-                    new_face_photo = os.path.join(output_path, "%s_%s" % (person.slug, os.path.basename(original_src)))
+                    # Named after the photo slug like the other generated images, never the original file name
+                    new_face_photo = os.path.join(
+                        output_path,
+                        "%s_%s%s" % (person.slug, os.path.basename(photo.slug), extract_extension(original_src)),
+                    )
                     box = calculate_face_crop_dimensions(im.size, face_size, face_position)
                     im_cropped = im.crop(box)
                     im_cropped.save(new_face_photo)
-                    person.src = "%s/%s" % (external_path, os.path.basename(new_face_photo))
+                    person.src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
 
         return faces
 
@@ -643,7 +649,7 @@ class Photo:
                     im.save(new_sub_photo)
                 generated.add(new_sub_photo)
             largest_generated = new_sub_photo in generated
-            srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
+            srcSet[str(size) + "w"] = ["%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))]
 
         print(msg)
 
@@ -655,14 +661,14 @@ class Photo:
 
         # Construct original photo path for downloads
         original_filename = "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
-        original_src = "%s/%s" % (quote(external_path), quote(original_filename))
+        original_src = "%s/%s" % (quote_url(external_path), quote(original_filename))
 
         photo_obj = Photo(
             filename,
             width,
             height,
-            "%s/%s" % (quote(external_path), quote(os.path.basename(largest_src))),
-            "%s/%s" % (quote(external_path), quote(os.path.basename(smallest_src))),
+            "%s/%s" % (quote_url(external_path), quote(os.path.basename(largest_src))),
+            "%s/%s" % (quote_url(external_path), quote(os.path.basename(smallest_src))),
             slug,
             srcSet,
             original_src,
@@ -766,7 +772,7 @@ class Albums:
         album_name_folder = os.path.basename(unique_album_slug)
         album_folder = os.path.join(output_albums_photos_path, album_name_folder)
         # TODO externalize this?
-        external_path = os.path.join(external_root, album_name_folder)
+        external_path = posixpath.join(external_root, album_name_folder)
         os.makedirs(album_folder, exist_ok=True)
 
         entries = list(map(lambda e: os.path.join(album_dir, e), sorted(os.listdir(album_dir))))
@@ -928,7 +934,8 @@ class SiteGenerator:
         site_root = Config.instance().output_path
         output_photos_path = os.path.join(site_root, "static", "_gallery")
         output_data_path = os.path.join(output_photos_path, "data")
-        external_root = os.path.normpath(os.path.join(Config.instance().http_root, "static", "_gallery", "albums"))
+        # URLs, not file paths: posixpath keeps "/" on every OS, and no normpath, which turns "https://" into "https:/"
+        external_root = posixpath.join(Config.instance().http_root, "static", "_gallery", "albums")
 
         # Paths
         output_albums_data_file = os.path.join(output_data_path, "albums.json")

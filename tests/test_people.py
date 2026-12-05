@@ -154,6 +154,48 @@ class TestPeopleDetectFaces:
         mock_find_slug.assert_not_called()
 
 
+class TestFaceThumbnailUrl:
+    """The face crop is named after the photo slug and its URL is quoted (#243)."""
+
+    def setup_method(self):
+        People._instance = None
+
+    @pytest.mark.parametrize(
+        "external_path, url_path",
+        [
+            ("/my gallery/static/_gallery/albums/my-trip", "/my%20gallery/static/_gallery/albums/my-trip"),
+            (
+                "https://example.com:8443/my gallery/static/_gallery/albums/my-trip",
+                "https://example.com:8443/my%20gallery/static/_gallery/albums/my-trip",
+            ),
+        ],
+    )
+    @patch("fussel.generator.generate.People.extract_faces")
+    @patch("fussel.generator.generate.Image")
+    def test_face_crop_uses_photo_slug_and_quoted_url(self, mock_image, mock_extract, external_path, url_path):
+        mock_extract.return_value = [
+            Face(name="Ada Lovelace", geometry=FaceGeometry(w="0.2", h="0.3", x="0.5", y="0.5"))
+        ]
+        mock_img = MagicMock()
+        mock_img.size = (1000, 1000)
+        mock_img.crop.return_value = mock_img
+        mock_image.open.return_value.__enter__.return_value = mock_img
+        photo = Mock()
+        photo.slug = "my-photo-1-jpg"
+
+        People.instance().detect_faces(
+            photo=photo,
+            original_src="/input/My Trip/My Photo #1.JPG",
+            largest_src="/output/1600x1600_my-photo-1-jpg.jpg",
+            output_path="/output",
+            external_path=external_path,
+        )
+
+        mock_img.save.assert_called_once_with("/output/ada-lovelace_my-photo-1-jpg.jpg")
+        person = People.instance().people["Ada Lovelace"]
+        assert person.src == url_path + "/ada-lovelace_my-photo-1-jpg.jpg"
+
+
 class TestPeopleExtractFaces:
     """Tests for People.extract_faces method."""
 

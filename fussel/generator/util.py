@@ -1,4 +1,6 @@
 import os
+import re
+from urllib.parse import quote
 
 from PIL import Image
 from slugify import slugify
@@ -18,6 +20,21 @@ def extract_extension(path):
 def is_supported_photo(path):
     ext = extract_extension(path)
     return ext in Config.instance().supported_extensions
+
+
+# "https://host:port" or "//host" at the start of a URL
+URL_ORIGIN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//[^/]*")
+
+
+def quote_url(url):
+    """URL-encode a URL built from site.http_root.
+
+    http_root may be a path ("/my/album/") or a full URL ("https://example.com/my/album/"). The
+    scheme and host are kept as they are and only the path after them is encoded.
+    """
+    match = URL_ORIGIN.match(url)
+    origin = match.group(0) if match else ""
+    return origin + quote(url[len(origin) :])
 
 
 def find_unique_slug(slugs, lock, name):
