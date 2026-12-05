@@ -6,7 +6,7 @@
  * transitionend events, which jsdom (having no layout) never produces.
  */
 import React from 'react';
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import App from './App';
 
@@ -55,8 +55,9 @@ vi.mock('react-photo-album', () => ({
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
 
-// Long enough for the router, hashchange and Swiper's frames
-const wait = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+// Long enough for the router, hashchange and Swiper's frames. Not inside act(),
+// which would hold back the router's rendering.
+const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 const settle = async () => {
   await wait();
@@ -86,6 +87,15 @@ const activeImage = () => document.querySelector('.swiper-slide-active .swiper-i
 const counter = () => document.querySelector('.photo-counter')?.textContent;
 
 describe('Viewer in a people view with two photos of the same slug', () => {
+  let actEnvironment;
+  beforeAll(() => {
+    actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  });
+  afterAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+  });
+
   afterEach(async () => {
     cleanup();
     window.location.hash = '';
