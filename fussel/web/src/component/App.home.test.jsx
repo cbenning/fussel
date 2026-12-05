@@ -6,7 +6,7 @@
  * transitionend events, which jsdom (having no layout) never produces.
  */
 import React from 'react';
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import App from './App';
 
@@ -64,8 +64,9 @@ const queueHashChange = (event) => {
   });
 };
 
-// Long enough for the router, hashchange and Swiper's frames
-const wait = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+// Long enough for the router, hashchange and Swiper's frames. Not inside act(),
+// which would hold back rendering until after the hashchange.
+const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 const settle = async () => {
   await wait();
@@ -79,10 +80,25 @@ const settle = async () => {
 const viewerImage = () => document.querySelector('.swiper-slide-active .swiper-image')?.getAttribute('src') ?? null;
 
 describe('Home page when albums are disabled', () => {
-  beforeAll(() => window.addEventListener('hashchange', queueHashChange, true));
-  afterAll(() => window.removeEventListener('hashchange', queueHashChange, true));
+  let actEnvironment;
+  beforeAll(() => {
+    actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+    window.addEventListener('hashchange', queueHashChange, true);
+  });
+  afterAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+    window.removeEventListener('hashchange', queueHashChange, true);
+  });
+
+  const hashListeners = [];
 
   beforeEach(() => {
+    const addEventListener = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'hashchange') hashListeners.push(listener);
+      addEventListener(type, listener, options);
+    });
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
@@ -93,6 +109,9 @@ describe('Home page when albums are disabled', () => {
     window.location.hash = '';
     await wait();
     localStorage.clear();
+    // Collection leaves its hashchange listener behind when it unmounts
+    hashListeners.splice(0).forEach((listener) => window.removeEventListener('hashchange', listener));
+    document.body.className = '';
     vi.restoreAllMocks();
   });
 
@@ -115,11 +134,12 @@ describe('Home page when albums are disabled', () => {
     const slug = ['one', 'two'][index];
     expect(viewerImage()).toBe(`/a/${slug}.jpg`);
 
-    act(() => window.history.back());
+    window.history.back();
     await settle();
 
     expect(viewerImage()).toBeNull();
     expect(window.location.hash).toBe('#/collections/photos');
     expect(screen.getAllByTestId('grid-photo')).toHaveLength(2);
+    expect(document.body).not.toHaveClass('noscroll');
   });
 });
