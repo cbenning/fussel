@@ -12,6 +12,7 @@ import 'swiper/css';
 import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 import Modal from 'react-modal';
+import { Scheduler, readSetting, saveSetting } from "./browser";
 
 import { Link } from "react-router";
 import "./Collection.css";
@@ -20,7 +21,7 @@ import TimelineScrollbar from "./TimelineScrollbar";
 Modal.setAppElement('#app');
 
 // FaceTagOverlay component for displaying face rectangles
-class FaceTagOverlay extends Component {
+export class FaceTagOverlay extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -28,12 +29,13 @@ class FaceTagOverlay extends Component {
       offsetY: 0,
       scale: 1
     };
+    this.scheduler = new Scheduler();
   }
 
   componentDidMount() {
     // Wait for next frame to ensure DOM is ready
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    this.scheduler.frame(() => {
+      this.scheduler.frame(() => {
         this.calculateDimensions();
       });
     });
@@ -51,8 +53,8 @@ class FaceTagOverlay extends Component {
         prevProps.originalWidth !== this.props.originalWidth ||
         prevProps.originalHeight !== this.props.originalHeight) {
       // Use double requestAnimationFrame to ensure layout is complete
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      this.scheduler.frame(() => {
+        this.scheduler.frame(() => {
           this.calculateDimensions();
         });
       });
@@ -63,6 +65,7 @@ class FaceTagOverlay extends Component {
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
     }
+    this.scheduler.cancelAll();
   }
 
   calculateDimensions = () => {
@@ -131,7 +134,7 @@ class FaceTagOverlay extends Component {
   }
 
   render() {
-    const { faces, imageRef, containerRef, originalWidth, originalHeight, navigate, onCloseModal } = this.props;
+    const { faces, imageRef, containerRef, originalWidth, originalHeight, navigate, onLeaveViewer } = this.props;
     if (!imageRef || !containerRef || !faces || faces.length === 0) return null;
 
     // Use cached dimensions from state to avoid expensive getBoundingClientRect in render
@@ -173,12 +176,10 @@ class FaceTagOverlay extends Component {
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
-                  // Close modal before navigating
-                  if (this.props.onCloseModal) {
-                    this.props.onCloseModal();
-                  }
-                  // Navigate to person's gallery
-                  if (navigate) {
+                  // Close the viewer and go to the person's gallery
+                  if (onLeaveViewer) {
+                    onLeaveViewer(`/collections/people/${face.slug}`);
+                  } else if (navigate) {
                     navigate(`/collections/people/${face.slug}`);
                   }
                 }}
@@ -198,8 +199,8 @@ class Collection extends Component {
   constructor(props) {
     super(props);
     // Load toggle states from localStorage
-    const savedShowFaceTags = localStorage.getItem('fussel_showFaceTags') === 'true';
-    const savedShowPhotoInfo = localStorage.getItem('fussel_showPhotoInfo') === 'true';
+    const savedShowFaceTags = readSetting('fussel_showFaceTags') === 'true';
+    const savedShowPhotoInfo = readSetting('fussel_showPhotoInfo') === 'true';
     this.state = {
       viewerIsOpen: true ? this.props.params.image != undefined : false,
       currentPhotoIndex: 0,
@@ -210,7 +211,7 @@ class Collection extends Component {
       panY: 0,
       isDragging: false,
       // Photos-specific state
-      sortOrder: localStorage.getItem('fussel_photos_sortOrder') || 'desc',
+      sortOrder: readSetting('fussel_photos_sortOrder') || 'desc',
       selectedPeople: [],
       peopleFilterOpen: false,
       peopleFilterSearch: ''
@@ -224,6 +225,7 @@ class Collection extends Component {
     this._isDragging = false; // Synchronous flag for dragging state
     this.galleryContainerRef = React.createRef();
     this.headerRef = React.createRef();
+    this.scheduler = new Scheduler();
   }
 
   modalStateTracker = (event) => {
@@ -338,7 +340,12 @@ class Collection extends Component {
       url = `/collections/${collectionType}/${collection}`;
     }
     
-    this.props.navigate(url);
+    this.leaveViewer(url);
+  };
+
+  // Close the viewer and go to url
+  leaveViewer = (...to) => {
+    this.props.navigate(...to);
     this.setState({
       viewerIsOpen: false
     })
@@ -347,6 +354,12 @@ class Collection extends Component {
     if (page) {
       page.classList.remove('noscroll');
     }
+  };
+
+  // Follow a link out of the viewer. It replaces the photo's history entry, so
+  // Back returns to the grid and not to a photo URL with no viewer.
+  followViewerLink = (url) => {
+    this.leaveViewer(url, { replace: true });
   };
 
   title = (collectionType) => {
@@ -417,8 +430,8 @@ class Collection extends Component {
     
     // Update refs when slide changes - find the new active image
     // Use requestAnimationFrame to ensure slide transition is complete
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    this.scheduler.frame(() => {
+      this.scheduler.frame(() => {
         const activeSlide = swiper.slides[newIndex];
         if (activeSlide) {
           const img = activeSlide.querySelector('.swiper-image');
@@ -441,7 +454,7 @@ class Collection extends Component {
     this.setState(prevState => {
       const newState = { showPhotoInfo: !prevState.showPhotoInfo };
       // Persist photo info toggle state to localStorage
-      localStorage.setItem('fussel_showPhotoInfo', newState.showPhotoInfo.toString());
+      saveSetting('fussel_showPhotoInfo', newState.showPhotoInfo.toString());
       return newState;
     });
   }
@@ -462,16 +475,9 @@ class Collection extends Component {
     this.setState(prevState => {
       const newState = { showFaceTags: !prevState.showFaceTags };
       // Persist face tag toggle state to localStorage
-      localStorage.setItem('fussel_showFaceTags', newState.showFaceTags.toString());
+      saveSetting('fussel_showFaceTags', newState.showFaceTags.toString());
       return newState;
     });
-  }
-
-  handleImageLoad = (e, photo) => {
-    // Store image reference for face tag calculations
-    if (photo.slug === this.state.currentPhotoIndex) {
-      this.imageRef = e.target;
-    }
   }
 
   getPhotoPeople = (photoSlug) => {
@@ -560,32 +566,6 @@ class Collection extends Component {
   getSortedAndFilteredPhotos = (photos) => {
     let filtered = this.getFilteredPhotos(photos);
     
-    // Debug: Check for any photos with empty faces that made it through
-    if (this.state.selectedPeople.length > 0) {
-      const photosWithEmptyFaces = filtered.filter(p => 
-        !p.faces || 
-        !Array.isArray(p.faces) || 
-        p.faces.length === 0 ||
-        (Array.isArray(p.faces) && p.faces.length > 0 && p.faces.every(face => {
-          const slug = (face && typeof face === 'object' ? face.slug : (typeof face === 'string' ? face : null));
-          return !slug || slug === '';
-        }))
-      );
-      
-      if (photosWithEmptyFaces.length > 0) {
-        console.error('BUG: Photos with empty/invalid faces passed filter:', 
-          photosWithEmptyFaces.map(p => ({
-            name: p.name,
-            slug: p.slug,
-            faces: p.faces,
-            facesType: typeof p.faces,
-            isArray: Array.isArray(p.faces),
-            length: Array.isArray(p.faces) ? p.faces.length : 'N/A'
-          }))
-        );
-      }
-    }
-    
     // Apply sorting by date only
     return filtered.sort((a, b) => {
       const aVal = a.date ? new Date(a.date).getTime() : 0;
@@ -602,7 +582,7 @@ class Collection extends Component {
   handleSortOrderChange = (e) => {
     const newSortOrder = e.target.value;
     this.setState({ sortOrder: newSortOrder });
-    localStorage.setItem('fussel_photos_sortOrder', newSortOrder);
+    saveSetting('fussel_photos_sortOrder', newSortOrder);
   }
 
   handlePeopleFilterChange = (e) => {
@@ -678,67 +658,23 @@ class Collection extends Component {
       return;
     }
 
-    // Arrow keys for panning when zoomed
-    if (this.state.zoomLevel > 1.0 && this.currentImageRef) {
-      const step = 50;
-      let newPanX = this.state.panX;
-      let newPanY = this.state.panY;
-
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        e.stopPropagation();
-        const container = this.currentImageRef.parentElement;
-        if (container) {
-          const containerRect = container.getBoundingClientRect();
-          const imgRect = this.currentImageRef.getBoundingClientRect();
-          const maxPanX = Math.max(0, (imgRect.width - containerRect.width) / 2);
-          // ArrowLeft should reveal left side, so move image right (increase panX)
-          newPanX = Math.max(-maxPanX, Math.min(maxPanX, this.state.panX + step));
-          this.setState({ panX: newPanX });
-        }
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        e.stopPropagation();
-        const container = this.currentImageRef.parentElement;
-        if (container) {
-          const containerRect = container.getBoundingClientRect();
-          const imgRect = this.currentImageRef.getBoundingClientRect();
-          const maxPanX = Math.max(0, (imgRect.width - containerRect.width) / 2);
-          // ArrowRight should reveal right side, so move image left (decrease panX)
-          newPanX = Math.max(-maxPanX, Math.min(maxPanX, this.state.panX - step));
-          this.setState({ panX: newPanX });
-        }
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        const container = this.currentImageRef.parentElement;
-        if (container) {
-          const containerRect = container.getBoundingClientRect();
-          const imgRect = this.currentImageRef.getBoundingClientRect();
-          const maxPanY = Math.max(0, (imgRect.height - containerRect.height) / 2);
-          // ArrowUp should reveal top, so move image down (increase panY)
-          newPanY = Math.max(-maxPanY, Math.min(maxPanY, this.state.panY + step));
-          this.setState({ panY: newPanY });
-        }
-        return;
-      }
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopPropagation();
-        const container = this.currentImageRef.parentElement;
-        if (container) {
-          const containerRect = container.getBoundingClientRect();
-          const imgRect = this.currentImageRef.getBoundingClientRect();
-          const maxPanY = Math.max(0, (imgRect.height - containerRect.height) / 2);
-          // ArrowDown should reveal bottom, so move image up (decrease panY)
-          newPanY = Math.max(-maxPanY, Math.min(maxPanY, this.state.panY - step));
-          this.setState({ panY: newPanY });
-        }
-        return;
+    // Arrow keys for panning when zoomed. Each key reveals that side of the image,
+    // so the image moves the other way.
+    const panSteps = { ArrowLeft: [50, 0], ArrowRight: [-50, 0], ArrowUp: [0, 50], ArrowDown: [0, -50] };
+    if (this.state.zoomLevel > 1.0 && this.currentImageRef && panSteps[e.key]) {
+      e.preventDefault();
+      e.stopPropagation();
+      const container = this.currentImageRef.parentElement;
+      if (container) {
+        const [stepX, stepY] = panSteps[e.key];
+        const containerRect = container.getBoundingClientRect();
+        const imgRect = this.currentImageRef.getBoundingClientRect();
+        const maxPanX = Math.max(0, (imgRect.width - containerRect.width) / 2);
+        const maxPanY = Math.max(0, (imgRect.height - containerRect.height) / 2);
+        this.setState({
+          panX: Math.max(-maxPanX, Math.min(maxPanX, this.state.panX + stepX)),
+          panY: Math.max(-maxPanY, Math.min(maxPanY, this.state.panY + stepY))
+        });
       }
     }
   }
@@ -833,8 +769,6 @@ class Collection extends Component {
     // Use capture phase to catch events before Swiper
     document.addEventListener('pointermove', this.handlePointerMove, { capture: true, passive: false });
     document.addEventListener('pointerup', this.handlePointerUp, { capture: true });
-    document.addEventListener('mousemove', this.handleMouseMove, { capture: true, passive: false });
-    document.addEventListener('mouseup', this.handleMouseUp, { capture: true });
   }
 
   handlePointerMove = (e) => {
@@ -894,71 +828,6 @@ class Collection extends Component {
       
       document.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
       document.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
-      document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
-      document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
-    }
-  }
-
-  handleMouseMove = (e) => {
-    // Use synchronous flag since setState is async
-    if (!this._isDragging || this.state.zoomLevel <= 1.0) {
-      return;
-    }
-    
-    if (!this.currentImageRef) {
-      // Try to find the current image if ref is not set
-      const currentSlide = document.querySelector('.swiper-slide-active .swiper-image');
-      if (currentSlide) {
-        this.currentImageRef = currentSlide;
-      } else {
-        return;
-      }
-    }
-
-    console.log('handleMouseMove called', { isDragging: this._isDragging, zoomLevel: this.state.zoomLevel, deltaX: e.clientX - this.dragStartX, deltaY: e.clientY - this.dragStartY });
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    
-    const container = this.currentImageRef.parentElement;
-    if (!container) return;
-
-    const deltaX = e.clientX - this.dragStartX;
-    const deltaY = e.clientY - this.dragStartY;
-    
-    const containerRect = container.getBoundingClientRect();
-    const imgRect = this.currentImageRef.getBoundingClientRect();
-    
-    // Calculate max pan based on zoomed image size vs container
-    const zoomedWidth = imgRect.width;
-    const zoomedHeight = imgRect.height;
-    const maxPanX = Math.max(0, (zoomedWidth - containerRect.width) / 2);
-    const maxPanY = Math.max(0, (zoomedHeight - containerRect.height) / 2);
-
-    const newPanX = Math.max(-maxPanX, Math.min(maxPanX, this.dragStartPanX + deltaX));
-    const newPanY = Math.max(-maxPanY, Math.min(maxPanY, this.dragStartPanY + deltaY));
-
-    this.setState({ panX: newPanX, panY: newPanY });
-  }
-
-  handleMouseUp = () => {
-    if (this._isDragging || this.state.isDragging) {
-      this._isDragging = false;
-      this.setState({ isDragging: false });
-      
-      // Re-enable Swiper interactions when not zoomed
-      if (this.swiperRef) {
-        if (this.state.zoomLevel === 1.0) {
-          this.swiperRef.allowTouchMove = true;
-          this.swiperRef.simulateTouch = true;
-          if (this.swiperRef.keyboard) {
-            this.swiperRef.keyboard.enable();
-          }
-        }
-      }
-      
-      document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
-      document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
     }
   }
 
@@ -1019,9 +888,10 @@ class Collection extends Component {
   componentWillUnmount() {
     window.removeEventListener('keydown', this.handleKeyDown, true);
     document.removeEventListener('click', this.handleClickOutside);
-    // Clean up mouse event listeners
-    document.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
-    document.removeEventListener('mouseup', this.handleMouseUp, { capture: true });
+    // Clean up drag listeners and pending frames and timers
+    document.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
+    document.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
+    this.scheduler.cancelAll();
   }
 
   getHeaderHeight = () => {
@@ -1049,10 +919,6 @@ class Collection extends Component {
     const collection = this.props.params.collection;
     let collection_data = this.collection(collectionType, collection)
     const isPhotos = collectionType === 'photos';
-    
-    // Store in instance for use in other methods
-    this._collectionType = collectionType;
-    this._collection = collection;
     
     // For photos, apply filtering and sorting
     let displayPhotos = collection_data["photos"] || [];
@@ -1136,19 +1002,6 @@ class Collection extends Component {
                         e.stopPropagation();
                         this.togglePeopleFilter();
                       }}
-                      style={{
-                        width: '100%',
-                        textAlign: 'left',
-                        padding: '0.375em 2.5em 0.375em 0.625em',
-                        fontSize: '0.875rem',
-                        border: '1px solid rgba(0, 0, 0, 0.2)',
-                        borderRadius: '4px',
-                        backgroundColor: 'transparent',
-                        color: 'inherit',
-                        cursor: 'pointer',
-                        minHeight: '2.25em',
-                        position: 'relative'
-                      }}
                     >
                       {this.state.selectedPeople.length === 0 
                         ? 'Select people...'
@@ -1162,22 +1015,8 @@ class Collection extends Component {
                       <div 
                         className="people-filter-dropdown-menu" 
                         onClick={(e) => e.stopPropagation()}
-                        style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: 0,
-                        right: 0,
-                        marginTop: '4px',
-                        backgroundColor: '#fff',
-                        border: '1px solid #dbdbdb',
-                        borderRadius: '4px',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
-                        zIndex: 1000,
-                        maxHeight: '300px',
-                        display: 'flex',
-                        flexDirection: 'column'
-                      }}>
-                        <div style={{ padding: '8px', borderBottom: '1px solid #dbdbdb' }}>
+                      >
+                        <div className="people-filter-search">
                           <input
                             type="text"
                             className="input is-small"
@@ -1214,24 +1053,8 @@ class Collection extends Component {
                             return sorted.map(({ slug, name }) => (
                               <div
                                 key={slug}
+                                className={`people-filter-option${this.state.selectedPeople.includes(slug) ? ' is-selected' : ''}`}
                                 onClick={() => this.togglePersonSelection(slug)}
-                                style={{
-                                  padding: '8px 12px',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '8px',
-                                  backgroundColor: this.state.selectedPeople.includes(slug) ? 'rgba(0, 0, 0, 0.05)' : 'transparent',
-                                  transition: 'background-color 0.15s'
-                                }}
-                                onMouseEnter={(e) => {
-                                  if (!this.state.selectedPeople.includes(slug)) {
-                                    e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.05)';
-                                  }
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.backgroundColor = this.state.selectedPeople.includes(slug) ? 'rgba(0, 0, 0, 0.05)' : 'transparent';
-                                }}
                               >
                                 <input
                                   type="checkbox"
@@ -1496,7 +1319,7 @@ class Collection extends Component {
                   });
                   this.setState({ currentPhotoIndex: photoIndex });
                   // Use requestAnimationFrame to ensure DOM is ready
-                  requestAnimationFrame(() => {
+                  this.scheduler.frame(() => {
                     swiper.slideTo(photoIndex);
                     console.log('Called swiper.slideTo with index:', photoIndex);
                   });
@@ -1517,6 +1340,8 @@ class Collection extends Component {
             pagination={{ clickable: true, }}
             hashNavigation={{
               watchState: true,
+              // One history entry for the viewer, not one per slide
+              replaceState: true,
             }}
             modules={[Keyboard, HashNavigation, Pagination, Navigation]}
             className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
@@ -1546,7 +1371,6 @@ class Collection extends Component {
                   <div 
                     className="swiper-slide-content"
                     onPointerDown={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? this.handlePointerDown : undefined}
-                    onMouseDown={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? this.handlePointerDown : undefined}
                     style={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? { cursor: 'grab' } : undefined}
                   >
                     <img 
@@ -1566,7 +1390,6 @@ class Collection extends Component {
                         if (imgEl && this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug) {
                           // Remove old listeners if they exist
                           if (imgEl._panHandler) {
-                            imgEl.removeEventListener('mousedown', imgEl._panHandler);
                             imgEl.removeEventListener('pointerdown', imgEl._panHandler);
                           }
                           // Create new handler
@@ -1574,7 +1397,6 @@ class Collection extends Component {
                             console.log('Native handler called', { zoomLevel: this.state.zoomLevel });
                             this.handlePointerDown(e);
                           };
-                          imgEl.addEventListener('mousedown', imgEl._panHandler, { capture: true });
                           imgEl.addEventListener('pointerdown', imgEl._panHandler, { capture: true });
                           this.currentImageRef = imgEl;
                         }
@@ -1590,10 +1412,10 @@ class Collection extends Component {
                           // Force update when image loads so FaceTagOverlay can recalculate
                           // Use multiple requestAnimationFrame calls and a small delay to ensure image is fully rendered and dimensions are stable
                           if (this.state.showFaceTags) {
-                            requestAnimationFrame(() => {
-                              requestAnimationFrame(() => {
+                            this.scheduler.frame(() => {
+                              this.scheduler.frame(() => {
                                 // Additional delay to ensure browser has finished layout calculations
-                                setTimeout(() => {
+                                this.scheduler.timeout(() => {
                                   this.forceUpdate();
                                 }, 50);
                               });
@@ -1612,7 +1434,7 @@ class Collection extends Component {
                         originalWidth={x.width} 
                         originalHeight={x.height}
                         navigate={this.props.navigate}
-                        onCloseModal={this.closeModal}
+                        onLeaveViewer={this.followViewerLink}
                       />
                     )}
                   </div>
@@ -1659,10 +1481,7 @@ class Collection extends Component {
                           onClick={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            this.closeModal();
-                            setTimeout(() => {
-                              this.props.navigate(`/collections/albums/${currentPhoto.albumSlug}`);
-                            }, 100);
+                            this.followViewerLink(`/collections/albums/${currentPhoto.albumSlug}`);
                           }}
                         >
                           {albums_data[currentPhoto.albumSlug].name}
@@ -1682,10 +1501,7 @@ class Collection extends Component {
                             onClick={(e) => {
                               e.stopPropagation();
                               e.preventDefault();
-                              this.closeModal();
-                              setTimeout(() => {
-                                this.props.navigate(`/collections/people/${person.slug}`);
-                              }, 100);
+                              this.followViewerLink(`/collections/people/${person.slug}`);
                             }}
                           >
                             {person.name}
