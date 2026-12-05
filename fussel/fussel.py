@@ -49,14 +49,21 @@ class YamlConfig:
         self.cfg = state["cfg"]
 
     def getKey(self, path: str, default=None):
-        """Look up a dotted key. A missing or empty (null) value at any level gives the default."""
+        """Look up a dotted key. A missing or empty (null) value at any level gives the default.
+
+        A section written as a value (such as "people: false") is an error: ignoring it would leave
+        on a feature the user tried to switch off.
+        """
         if path in self.cfg:
             value = self.cfg.get(path)
             return default if value is None else value
+        keys = path.split(".")
         cursor = self.cfg
-        for k in path.split("."):
+        for i, k in enumerate(keys):
             if not isinstance(cursor, dict):
-                return default
+                section = ".".join(keys[:i])
+                print(f"Invalid config: {section} must be a section of settings, got {cursor!r}.")
+                sys.exit(1)
             cursor = cursor.get(k)
             if cursor is None:
                 return default

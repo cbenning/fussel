@@ -237,3 +237,44 @@ class TestYamlConfigMissingValues:
             YamlConfig(self.write(tmp_path, f"gallery:\n  input_path: {tmp_path / 'missing'}\n"))
 
         assert exc.value.code == 1
+
+
+class TestSectionWrittenAsValue:
+    """A section that is not a set of settings is an error, not silently the default (#232).
+
+    Ignoring it would leave a feature on that the user tried to switch off.
+    """
+
+    @pytest.mark.parametrize(
+        "gallery, section",
+        [
+            ("  people: false\n", "gallery.people"),
+            ("  people:\n    enable False\n", "gallery.people"),  # missing colon
+            ("  people:\n    - enable: false\n", "gallery.people"),
+            ("  watermark: off\n", "gallery.watermark"),
+            ("  albums: no\n", "gallery.albums"),
+            ("  photos: []\n", "gallery.photos"),
+            ("site: false\n", "site"),
+        ],
+    )
+    def test_exits_naming_the_section(self, tmp_path, capsys, gallery, section):
+        (tmp_path / "in").mkdir()
+        path = tmp_path / "config.yml"
+        path.write_text(f"gallery:\n  input_path: {tmp_path / 'in'}\n  output_path: {tmp_path / 'out'}\n{gallery}")
+
+        with pytest.raises(SystemExit) as exc:
+            main(["--config", str(path)])
+
+        assert exc.value.code == 1
+        assert f"{section} must be a section of settings" in capsys.readouterr().out
+        assert not (tmp_path / "out").exists()
+
+    def test_gallery_written_as_a_value_exits_naming_it(self, tmp_path, capsys):
+        path = tmp_path / "config.yml"
+        path.write_text("gallery: photos\n")
+
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(str(path))
+
+        assert exc.value.code == 1
+        assert "gallery must be a section of settings, got 'photos'" in capsys.readouterr().out
