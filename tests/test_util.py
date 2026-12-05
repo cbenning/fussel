@@ -21,6 +21,7 @@ from fussel.generator.util import (
     is_supported_album,
     is_supported_photo,
     pick_album_thumbnail,
+    quote_url,
 )
 
 
@@ -495,3 +496,21 @@ class TestPickAlbumThumbnail:
 
         result = pick_album_thumbnail(album_photos)
         assert result is None
+
+
+class TestQuoteUrl:
+    """URLs built from site.http_root keep their scheme and host unencoded (#233)."""
+
+    @pytest.mark.parametrize(
+        "url,expected",
+        [
+            ("/static/_gallery/albums/trip", "/static/_gallery/albums/trip"),
+            ("/my album/static", "/my%20album/static"),
+            ("https://example.com/my/album/static", "https://example.com/my/album/static"),
+            ("http://example.com:8080/a b#c", "http://example.com:8080/a%20b%23c"),
+            ("//cdn.example.com/x y", "//cdn.example.com/x%20y"),
+            ("static/_gallery", "static/_gallery"),
+        ],
+    )
+    def test_quotes_only_the_path(self, url, expected):
+        assert quote_url(url) == expected
