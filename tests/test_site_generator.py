@@ -94,7 +94,9 @@ class TestSiteGenerator:
         output = self._generate(tmp_path, http_root=http_root)
 
         photo = json.loads((output / "static" / "_gallery" / "data" / "albums.json").read_text())["trip"]["photos"][0]
-        urls = [photo["src"], photo["thumb"], photo["originalSrc"], *(u for v in photo["srcSet"].values() for u in v)]
+        urls = [photo["src"], photo["thumb"], photo["originalSrc"]]
+        for value in photo["srcSet"].values():
+            urls += value if isinstance(value, list) else [value]  # a plain string since #270
         for url in urls:
             assert url.startswith(prefix), url
             assert "\\" not in url
