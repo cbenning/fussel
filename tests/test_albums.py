@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-from fussel.generator.generate import Album, Albums, Photo
+from fussel.generator.generate import Album, Albums, Config, Photo
 
 
 class TestAlbumsSingleton:
@@ -217,6 +217,12 @@ class TestProcessPathOrder:
 
     def setup_method(self):
         Albums._instance = None
+        # Listing albums may read settings, such as the output folder to skip (#266)
+        Config.init(Mock(getKey=Mock(side_effect=lambda key, default=None: default)))
+
+    def teardown_method(self):
+        Albums._instance = None
+        Config._instance = None
 
     @pytest.mark.parametrize(
         "listing", [["trip!", "Trip", "beach"], ["beach", "Trip", "trip!"], ["Trip", "trip!", "beach"]]
