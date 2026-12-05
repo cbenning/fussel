@@ -12,7 +12,7 @@ WORKDIR /fussel
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY . /fussel/
 
-RUN apk add --no-cache curl jq yq python3 python3-dev nodejs npm sed bash make imagemagick libheif libheif-tools libheif-plugins-all su-exec tini && \
+RUN apk add --no-cache curl jq yq python3 python3-dev nodejs npm sed bash make imagemagick libheif libheif-tools libheif-plugins-all setpriv tini && \
     apk add --no-cache libjpeg-turbo libjpeg-turbo-dev zlib zlib-dev libc-dev gcc && \
     make install build-web && \
     apk del python3-dev libjpeg-turbo-dev zlib-dev libc-dev gcc && \
