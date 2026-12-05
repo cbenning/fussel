@@ -712,6 +712,26 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def _check_watermark(path):
+    """Exit if the watermark image cannot be decoded.
+
+    Workers open it once per photo, so a bad file would skip every photo and still report success.
+    """
+    # Decode strictly: a damaged file would otherwise load as a blank watermark
+    ImageFile.LOAD_TRUNCATED_IMAGES = False
+    try:
+        with Image.open(path) as watermark_im:
+            watermark_im.load()
+    except Exception as e:
+        print(
+            f"[red]Watermark image cannot be read:[/red] [magenta]{path}[/magenta] ({type(e).__name__}: {e})\n"
+            "Set gallery.watermark.path to a PNG image, or set gallery.watermark.enable to False."
+        )
+        raise SystemExit(1)
+    finally:
+        ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+
 def _init_worker(yaml_config):
     # Re-initialize Config in worker process
     Config.init(yaml_config)
@@ -923,6 +943,8 @@ class SiteGenerator:
                 "Set gallery.watermark.path to an existing image, or set gallery.watermark.enable to False."
             )
             raise SystemExit(1)
+        if Config.instance().watermark_enabled:
+            _check_watermark(Config.instance().watermark_path)
 
         print(f"[bold]Generating site from [magenta]{Config.instance().input_photos_dir}[magenta][/bold]")
         site_root = Config.instance().output_path
