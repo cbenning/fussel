@@ -3,11 +3,13 @@
 import argparse
 import os
 import shutil
+import sys
 from importlib import resources
 
 import yaml
 
 from .generator import Config, SiteGenerator
+from .generator.config import DEFAULT_OUTPUT_PATH
 
 
 class YamlConfig:
@@ -16,21 +18,27 @@ class YamlConfig:
             config_file = "config.yml"
         if not os.path.isfile(config_file):
             print(f"Config file not found: {config_file}")
-            exit(-1)
+            sys.exit(1)
 
         self.cfg = {}
         with open(config_file, "r") as stream:
             self.cfg = yaml.safe_load(stream)
+        if not isinstance(self.cfg, dict):
+            print(f"Config file is empty or not a set of settings: {config_file}")
+            sys.exit(1)
 
         input_path = self.getKey("gallery.input_path")
+        if input_path is None:
+            print(f"Missing required setting gallery.input_path in {config_file}")
+            sys.exit(1)
         if not os.path.isdir(input_path):
             print(f"Invalid input path: {input_path}")
-            exit(-1)
+            sys.exit(1)
 
-        output_path = self.getKey("gallery.output_path")
+        output_path = self.getKey("gallery.output_path", DEFAULT_OUTPUT_PATH)
         if os.path.exists(output_path) and not os.path.isdir(output_path):
             print(f"Invalid output path: {output_path}")
-            exit(-1)
+            sys.exit(1)
 
     def __getstate__(self):
         # Make YamlConfig pickleable
@@ -41,15 +49,25 @@ class YamlConfig:
         self.cfg = state["cfg"]
 
     def getKey(self, path: str, default=None):
+        """Look up a dotted key. A missing or empty (null) value at any level gives the default.
+
+        A section written as a value (such as "people: false") is an error: ignoring it would leave
+        on a feature the user tried to switch off.
+        """
         if path in self.cfg:
-            return self.cfg.get(path)
+            value = self.cfg.get(path)
+            return default if value is None else value
         keys = path.split(".")
         cursor = self.cfg
         for i, k in enumerate(keys):
-            if i >= len(keys) - 1:
-                break
-            cursor = cursor.get(k, {})
-        return cursor.get(k, default)
+            if not isinstance(cursor, dict):
+                section = ".".join(keys[:i])
+                print(f"Invalid config: {section} must be a section of settings, got {cursor!r}.")
+                sys.exit(1)
+            cursor = cursor.get(k)
+            if cursor is None:
+                return default
+        return cursor
 
 
 def parse_args(argv=None):
@@ -80,7 +98,7 @@ def main(argv=None):
     if not os.path.isfile(os.path.join(site_location, "index.html")):
         print(f"Error: prebuilt web app not found at {site_location}.")
         print("Run 'make build-web' to build it.")
-        exit(-1)
+        sys.exit(1)
 
     new_site_location = Config.instance().output_path
     print("Copying site to output location...")
