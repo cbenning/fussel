@@ -277,6 +277,19 @@ class TestConfigInitialization:
 
         assert Config.instance().exif_gps is True
 
+    @pytest.mark.parametrize("value", ["false", "False", "no", "0", 0, None, "on please"])
+    def test_exif_gps_stays_off_for_anything_but_true(self, value):
+        mock_yaml_config = Mock()
+        mock_yaml_config.getKey = Mock(
+            side_effect=lambda key, default=None: {"gallery.input_path": "/in", "gallery.exif.gps": value}.get(
+                key, default
+            )
+        )
+
+        Config.init(mock_yaml_config)
+
+        assert Config.instance().exif_gps is False
+
 
 class TestResolveWatermarkPath:
     def test_default_path_finds_bundled_watermark_from_any_directory(self, tmp_path, monkeypatch):

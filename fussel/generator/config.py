@@ -101,7 +101,8 @@ class Config:
         instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", _parallel_tasks))
 
         instance.exif_transpose = bool(yaml_config.getKey("gallery.exif_transpose", False))
-        instance.exif_gps = bool(yaml_config.getKey("gallery.exif.gps", False))
+        # Only true publishes locations: a quoted "false" must not count as set
+        instance.exif_gps = str(yaml_config.getKey("gallery.exif.gps", False)).strip().lower() == "true"
 
         instance.allow_download = bool(yaml_config.getKey("gallery.allow_download", True))
 

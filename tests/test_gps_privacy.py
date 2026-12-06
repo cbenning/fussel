@@ -8,7 +8,6 @@ import pytest
 from PIL import Image, ImageChops, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
-from fussel.generator.generate import PhotoProcessingFailure
 from tests.test_format_support import EXIF_FORMATS, SIZE, init_config, process, reset_singletons  # noqa: F401
 
 GPS_IFD = 0x8825
@@ -45,11 +44,6 @@ def save_gps_image(path, xmp=None, gps=True):
     return str(path)
 
 
-def read_xmp(im):
-    xmp = im.info.get("xmp") or im.info.get("XML:com.adobe.xmp") or b""
-    return xmp.encode("utf-8") if isinstance(xmp, str) else xmp
-
-
 @pytest.mark.parametrize("ext", EXIF_FORMATS)
 def test_gps_is_left_out_of_the_json_by_default(tmp_path, ext):
     init_config()
@@ -77,30 +71,16 @@ def test_original_copy_has_no_gps_by_default(tmp_path, ext):
         assert max(high for _, high in diff.getextrema()) <= (2 if ext == ".jpg" else 0)
 
 
-@pytest.mark.parametrize("ext", [e for e in EXIF_FORMATS if e != ".jpg"])
-def test_non_jpeg_original_is_patched_without_re_encoding(tmp_path, ext):
-    init_config()
-    source = save_gps_image(tmp_path / f"img{ext}")
-
-    _, out = process(tmp_path, source)
-
-    copy = (out / f"original_img{ext}").read_bytes()
-    original = (tmp_path / f"img{ext}").read_bytes()
-    assert len(copy) == len(original)
-    assert copy != original
-
-
 @pytest.mark.parametrize("ext", EXIF_FORMATS)
-def test_gps_in_xmp_is_removed_from_the_original_copy(tmp_path, ext):
+def test_gps_in_xmp_is_removed_with_the_whole_packet(tmp_path, ext):
     init_config()
     source = save_gps_image(tmp_path / f"img{ext}", xmp=GPS_XMP)
 
     _, out = process(tmp_path, source)
 
-    with Image.open(out / f"original_img{ext}") as copy:
-        xmp = read_xmp(copy)
-    assert b"37,30.0N" not in xmp and b"122,15.0W" not in xmp and b"10/1" not in xmp
-    assert b'exif:ExposureTime="1/100"' in xmp
+    copy = (out / f"original_img{ext}").read_bytes()
+    assert b"37,30.0N" not in copy and b"122,15.0W" not in copy and b"10/1" not in copy
+    assert b"ExposureTime" not in copy
 
 
 def test_mpo_original_has_no_gps(tmp_path):
@@ -128,7 +108,7 @@ def test_gps_is_published_when_enabled(tmp_path, ext):
 
 
 @pytest.mark.parametrize("ext", EXIF_FORMATS)
-def test_photo_without_gps_is_copied_byte_for_byte(tmp_path, ext):
+def test_photo_with_nothing_to_remove_is_copied_byte_for_byte(tmp_path, ext):
     init_config()
     source = save_gps_image(tmp_path / f"img{ext}", gps=False)
 
@@ -150,15 +130,15 @@ def test_copy_with_gps_from_an_earlier_run_is_replaced(tmp_path):
         assert dict(copy.getexif().get_ifd(GPS_IFD)) == {}
 
 
-def test_photo_is_skipped_when_gps_cannot_be_removed_safely(tmp_path):
-    """Compressed PNG text cannot be patched in place, so the photo is skipped rather than published."""
+def test_gps_in_compressed_png_text_is_removed(tmp_path):
     init_config()
     path = tmp_path / "img.png"
     info = PngInfo()
     info.add_itxt("XML:com.adobe.xmp", GPS_XMP.decode("utf-8"), zip=True)
     Image.new("RGB", SIZE, "red").save(path, pnginfo=info)
 
-    with pytest.raises(PhotoProcessingFailure, match="cannot remove the GPS location"):
-        process(tmp_path, str(path))
+    _, out = process(tmp_path, str(path))
 
-    assert not (tmp_path / "out" / "original_img.png").exists()
+    with Image.open(out / "original_img.png") as copy:
+        copy.load()
+        assert "XML:com.adobe.xmp" not in copy.info
