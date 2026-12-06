@@ -158,22 +158,28 @@ def calculate_face_crop_dimensions(input_size, face_size, face_position):
 
 
 def apply_watermark(base_image_path, watermark_image, watermark_ratio):
+    """Draw the watermark in the bottom-right corner of the image file, in place.
 
+    Images too small to hold a watermark at least one pixel wide and high are left unchanged.
+    """
     with Image.open(base_image_path) as opened_image:
-        # Palette/greyscale modes (e.g. GIF) can't take a transparent fill or alpha paste, so work in RGBA
-        base_image = opened_image if opened_image.mode in ("RGB", "RGBA") else opened_image.convert("RGBA")
-        width, height = base_image.size
+        image_format = opened_image.format
+        width, height = opened_image.size
         orig_watermark_width, orig_watermark_height = watermark_image.size
         watermark_width = int(width * watermark_ratio)
         watermark_height = int(watermark_width / orig_watermark_width * orig_watermark_height)
-        watermark_image = watermark_image.resize((watermark_width, watermark_height))
-        transparent = Image.new(base_image.mode, (width, height), (0, 0, 0, 0))
-        transparent.paste(base_image, (0, 0))
+        if watermark_width < 1 or watermark_height < 1:
+            return
 
-        watermark_x = width - watermark_width
-        watermark_y = height - watermark_height
-        transparent.paste(watermark_image, box=(watermark_x, watermark_y), mask=watermark_image)
-        transparent.save(base_image_path)
+        # Composite in RGBA, so greyscale, palette and CMYK images and watermarks without alpha all work
+        composed = opened_image.convert("RGBA")
+        watermark = watermark_image.convert("RGBA").resize((watermark_width, watermark_height))
+        composed.alpha_composite(watermark, dest=(width - watermark_width, height - watermark_height))
+
+    # JPEG cannot store an alpha channel
+    if image_format in ("JPEG", "MPO"):
+        composed = composed.convert("RGB")
+    composed.save(base_image_path, format=image_format)
 
 
 def pick_album_thumbnail(album_photos):
