@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from fussel.fussel import YamlConfig, main, parse_args
+from fussel.generator import SiteGenerator
 
 
 class TestYamlConfig:
@@ -263,7 +264,7 @@ class TestSectionWrittenAsValue:
         path.write_text(f"gallery:\n  input_path: {tmp_path / 'in'}\n  output_path: {tmp_path / 'out'}\n{gallery}")
 
         with pytest.raises(SystemExit) as exc:
-            main(["--config", str(path)])
+            SiteGenerator(YamlConfig(str(path)))
 
         assert exc.value.code == 1
         assert f"{section} must be a section of settings" in capsys.readouterr().out
