@@ -705,24 +705,25 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
-def _is_same_folder(a, b):
-    """True if both paths are the same folder, even through symlinks or two mount points of it.
+def check_output_outside_input(input_dir, output_dir):
+    """Stop if the output folder is the input folder or inside it.
 
-    Comparing path names is not enough: Docker mounts /input and /output separately, so one host folder
-    has two unrelated real paths inside the container.
+    The generated site would sit among the albums and be imported as albums on the next run.
     """
-    try:
-        return os.path.samefile(a, b)
-    except OSError:  # one of them does not exist
-        return False
-
-
-def _is_output_dir(path):
-    """True for the gallery's own output folder, which may sit inside the input folder.
-
-    Without this check, every run imports the previous run's generated files as new albums.
-    """
-    return _is_same_folder(path, Config.instance().output_path)
+    real_input, real_output = os.path.realpath(input_dir), os.path.realpath(output_dir)
+    inside = real_output == real_input or real_output.startswith(real_input + os.sep)
+    if not inside and os.path.isdir(output_dir):
+        # One folder can have unrelated paths: Docker mounts /input and /output separately, even when
+        # the output folder is inside the input folder on the host. So look for it by identity as well.
+        output_id = os.stat(output_dir)
+        inside = any(os.path.samestat(os.stat(folder), output_id) for folder, _, _ in os.walk(real_input))
+    if inside:
+        print(
+            f"[red]gallery.output_path must not be gallery.input_path or inside it:[/red] "
+            f"[magenta]{output_dir}[/magenta]\n"
+            "Use a separate folder for the site, for example a 'site' folder next to your photos."
+        )
+        raise SystemExit(1)
 
 
 def _init_worker(yaml_config):
@@ -760,7 +761,7 @@ class Albums:
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
         entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
-        paths = list(filter(lambda e: is_supported_album(e) and not _is_output_dir(e), entries))
+        paths = list(filter(lambda e: is_supported_album(e), entries))
 
         for album_path in paths:
             album_name = os.path.basename(album_path)
@@ -783,7 +784,7 @@ class Albums:
         os.makedirs(album_folder, exist_ok=True)
 
         entries = list(map(lambda e: os.path.join(album_dir, e), sorted(os.listdir(album_dir))))
-        dirs = list(filter(lambda e: is_supported_album(e) and not _is_output_dir(e), entries))
+        dirs = list(filter(lambda e: is_supported_album(e), entries))
         files = list(filter(lambda e: is_supported_photo(e), entries))
 
         unique_slugs_lock = RLock()
@@ -937,13 +938,7 @@ class SiteGenerator:
             )
             raise SystemExit(1)
 
-        # Generated folders would sit beside the albums and be imported as albums on the next run
-        if _is_same_folder(Config.instance().input_photos_dir, Config.instance().output_path):
-            print(
-                "[red]gallery.output_path must not be the same folder as gallery.input_path.[/red]\n"
-                "Use a separate folder for the site, for example a 'site' folder next to your photos."
-            )
-            raise SystemExit(1)
+        check_output_outside_input(Config.instance().input_photos_dir, Config.instance().output_path)
 
         print(f"[bold]Generating site from [magenta]{Config.instance().input_photos_dir}[magenta][/bold]")
         site_root = Config.instance().output_path

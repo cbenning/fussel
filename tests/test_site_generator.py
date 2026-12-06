@@ -111,89 +111,48 @@ class TestSiteGenerator:
         assert not stale.exists()
         assert keep.read_text() == "mine"
 
-    @staticmethod
-    def _new_run():
-        """Forget the singletons, as a new fussel process would."""
-        from fussel.generator.generate import Albums, Config, People, Photos, Site
+    @pytest.mark.parametrize("output", ["photos/site", "photos/Trip/site", "photos/Trip/deeper/still/site", "photos"])
+    def test_output_inside_input_is_refused(self, tmp_path, capsys, output):
+        photos = tmp_path / "photos"
+        (photos / "Trip").mkdir(parents=True)
 
-        for cls in (Config, Albums, People, Photos, Site):
-            cls._instance = None
+        with pytest.raises(SystemExit) as exc:
+            self._generate(tmp_path, output=tmp_path / output)
 
-    @staticmethod
-    def _like_two_mounts(monkeypatch):
-        """Make paths to one folder look unrelated, as two Docker bind mounts of it do."""
+        assert exc.value.code == 1
+        assert "gallery.output_path must not be gallery.input_path or inside it" in capsys.readouterr().out
+        # refused before anything was written
+        assert sorted(p.name for p in photos.iterdir()) == ["Trip"]
+        assert not (tmp_path / output / "static").exists()
+
+    def test_output_inside_input_through_a_symlink_is_refused(self, tmp_path):
+        (tmp_path / "photos" / "site").mkdir(parents=True)
+        link = tmp_path / "site-link"
+        link.symlink_to(tmp_path / "photos" / "site", target_is_directory=True)
+
+        with pytest.raises(SystemExit):
+            self._generate(tmp_path, output=link)
+
+    def test_output_inside_input_under_another_mount_point_is_refused(self, tmp_path, monkeypatch):
+        """Two Docker mounts of one host folder have unrelated paths, so compare the folders themselves."""
+        (tmp_path / "photos" / "site").mkdir(parents=True)
+        mount = tmp_path / "output-mount"
+        mount.symlink_to(tmp_path / "photos" / "site", target_is_directory=True)
+        # Without this, the symlink would be resolved and the paths compared
         monkeypatch.setattr("fussel.generator.generate.os.path.realpath", os.path.abspath)
 
-    def _rerun(self, tmp_path, output):
-        """Generate twice, as a user rerunning fussel would, and return the album slugs."""
-        self._generate(tmp_path, output=output)
-        # main() copies the web app next to the gallery data, which a rescan must also skip
-        (output / "assets").mkdir(exist_ok=True)
-        (output / "assets" / "logo.png").write_bytes(b"")
-        self._new_run()
-        self._generate(tmp_path, output=output)
-        return list(json.loads((output / "static" / "_gallery" / "data" / "albums.json").read_text()))
-
-    def test_output_inside_input_is_not_imported_as_an_album(self, tmp_path):
-        assert self._rerun(tmp_path, tmp_path / "photos" / "site") == ["trip"]
-
-    def test_output_inside_an_album_is_not_imported_as_a_sub_album(self, tmp_path):
-        output = tmp_path / "photos" / "Trip" / "site"
-
-        assert self._rerun(tmp_path, output) == ["trip"]
-        albums = json.loads((output / "static" / "_gallery" / "data" / "albums.json").read_text())
-        assert [photo["name"] for photo in albums["trip"]["photos"]] == ["one.jpg"]
-
-    def test_output_inside_input_through_a_symlink_is_skipped(self, tmp_path):
-        real_output = tmp_path / "photos" / "site"
-        real_output.mkdir(parents=True)
-        link = tmp_path / "site-link"
-        link.symlink_to(real_output, target_is_directory=True)
-
-        self._generate(tmp_path, output=link)
-        self._new_run()
-        self._generate(tmp_path, output=link)
-
-        albums = json.loads((real_output / "static" / "_gallery" / "data" / "albums.json").read_text())
-        assert list(albums) == ["trip"]
-
-    @pytest.mark.parametrize("parent", ["photos", "photos/Trip"])
-    def test_output_inside_input_under_another_mount_point_is_skipped(self, tmp_path, monkeypatch, parent):
-        from PIL import Image
-
-        real_output = tmp_path / parent / "site"
-        real_output.mkdir(parents=True)
-        (tmp_path / "photos" / "Trip").mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (200, 100), "red").save(tmp_path / "photos" / "Trip" / "one.jpg")
-        mount = tmp_path / "output-mount"
-        mount.symlink_to(real_output, target_is_directory=True)
-        self._like_two_mounts(monkeypatch)
-
-        assert self._rerun(tmp_path, mount) == ["trip"]
-
-    def test_input_under_another_mount_point_as_output_is_refused(self, tmp_path, capsys, monkeypatch):
-        photos = tmp_path / "photos"
-        photos.mkdir()
-        mount = tmp_path / "output-mount"
-        mount.symlink_to(photos, target_is_directory=True)
-        self._like_two_mounts(monkeypatch)
-
-        with pytest.raises(SystemExit) as exc:
+        with pytest.raises(SystemExit):
             self._generate(tmp_path, output=mount)
 
-        assert exc.value.code == 1
-        assert "gallery.output_path must not be the same folder as gallery.input_path" in capsys.readouterr().out
-        assert sorted(p.name for p in photos.iterdir()) == ["Trip"]
+    @pytest.mark.parametrize("output", ["site", "elsewhere/site", ""])
+    def test_output_outside_input_is_accepted(self, tmp_path, output):
+        # "" is the parent of the input folder: the site is written around the photos, not among them
+        (tmp_path / "elsewhere").mkdir()
 
-    def test_output_equal_to_input_is_refused(self, tmp_path, capsys):
-        photos = tmp_path / "photos"
+        assert self._generate(tmp_path, output=tmp_path / output).is_dir()
 
-        with pytest.raises(SystemExit) as exc:
-            self._generate(tmp_path, output=photos)
-
-        assert exc.value.code == 1
-        assert "gallery.output_path must not be the same folder as gallery.input_path" in capsys.readouterr().out
-        assert sorted(p.name for p in photos.iterdir()) == ["Trip"]
+    def test_output_next_to_a_folder_with_the_same_name_prefix_is_accepted(self, tmp_path):
+        assert self._generate(tmp_path, output=tmp_path / "photos-site").is_dir()
 
 
 class TestWatermarkValidation:
