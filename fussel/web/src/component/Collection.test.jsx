@@ -90,11 +90,17 @@ vi.mock('./withRouter', () => ({
 }));
 
 describe('Collection', () => {
+  const originalLocation = window.location;
+
   beforeEach(() => {
     mockNavigate.mockClear();
     // Reset window.location.hash
     delete window.location;
     window.location = { hash: '' };
+  });
+
+  afterEach(() => {
+    window.location = originalLocation;
   });
 
   it('should render collection title', () => {
@@ -246,7 +252,7 @@ describe('Collection', () => {
     );
 
     // People title should appear in breadcrumb
-    const peopleLink = screen.queryByText('People');
-    // Note: This test depends on the actual data structure
+    const peopleLink = screen.getByText('People');
+    expect(peopleLink.closest('a')).toHaveAttribute('href', '#/collections/people');
   });
 });

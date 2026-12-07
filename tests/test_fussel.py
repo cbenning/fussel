@@ -20,8 +20,8 @@ class TestYamlConfig:
         config = YamlConfig(config_file=sample_config_file)
 
         assert config.cfg == sample_config_dict
-        assert config.getKey("gallery.input_path") == "/tmp/test_input"
-        assert config.getKey("gallery.output_path") == "/tmp/test_output"
+        assert config.getKey("gallery.input_path") == sample_config_dict["gallery"]["input_path"]
+        assert config.getKey("gallery.output_path") == sample_config_dict["gallery"]["output_path"]
 
     def test_yaml_config_default_path(self, temp_dir, sample_config_dict):
         """Test YamlConfig uses default config.yml path when None provided."""
@@ -38,12 +38,12 @@ class TestYamlConfig:
         config = YamlConfig(config_file=config_path)
         assert config.cfg == sample_config_dict
 
-    def test_getkey_simple_key(self, sample_config_file):
+    def test_getkey_simple_key(self, sample_config_file, sample_config_dict):
         """Test getKey with simple top-level key."""
         config = YamlConfig(config_file=sample_config_file)
         # Note: sample_config_dict doesn't have top-level keys, so test nested
         result = config.getKey("gallery.input_path")
-        assert result == "/tmp/test_input"
+        assert result == sample_config_dict["gallery"]["input_path"]
 
     def test_getkey_nested_key(self, sample_config_file):
         """Test getKey with nested key using dot notation."""
@@ -100,12 +100,13 @@ class TestYamlConfig:
 
     def test_invalid_input_path(self, temp_dir):
         """Test that invalid input path causes exit."""
-        config_dict = {"gallery": {"input_path": "/nonexistent/path", "output_path": "/tmp/test_output"}}
+        test_output = os.path.join(temp_dir, "test_output")
+        config_dict = {"gallery": {"input_path": "/nonexistent/path", "output_path": test_output}}
         config_path = os.path.join(temp_dir, "config.yml")
         with open(config_path, "w") as f:
             yaml.dump(config_dict, f)
 
-        os.makedirs("/tmp/test_output", exist_ok=True)
+        os.makedirs(test_output, exist_ok=True)
 
         with pytest.raises(SystemExit):
             YamlConfig(config_file=config_path)
@@ -162,6 +163,35 @@ class TestMain:
         with patch("fussel.fussel.web_dist_dir", return_value=str(tmp_path / "missing")):
             with pytest.raises(SystemExit):
                 main([])
+
+    def test_main_refuses_to_finish_without_the_prebuilt_web_app(self, tmp_path, capsys):
+        """The web_dist check with a real config and generator, not mocks."""
+        (tmp_path / "in" / "album").mkdir(parents=True)
+        output = tmp_path / "out"
+        config_file = tmp_path / "config.yml"
+        config_file.write_text(
+            yaml.safe_dump(
+                {
+                    "gallery": {
+                        "input_path": str(tmp_path / "in"),
+                        "output_path": str(output),
+                        "watermark": {"enable": False},
+                        "people": {"enable": False},
+                    }
+                }
+            )
+        )
+
+        with patch("fussel.fussel.web_dist_dir", return_value=str(tmp_path / "missing")):
+            with pytest.raises(SystemExit) as exc:
+                main(["--config", str(config_file)])
+
+        assert exc.value.code != 0
+        assert "prebuilt web app not found" in capsys.readouterr().out
+        # Nothing of the web app reaches the output folder. Today the gallery data is
+        # generated before the check runs; #258 tracks moving the check first.
+        assert not (output / "index.html").exists()
+        assert not (output / ".nojekyll").exists()
 
     def test_main_defaults_to_config_yml_in_cwd(self):
         assert parse_args([]).config == "config.yml"
