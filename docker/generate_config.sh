@@ -14,8 +14,9 @@ fail() {
 }
 
 for var in OVERWRITE EXIF_TRANSPOSE EXIF_GPS ALLOW_DOWNLOAD RECURSIVE FACE_TAG_ENABLE WATERMARK_ENABLE; do
-    case "${!var}" in
-        "" | True | False | true | false) ;;
+    # The words YAML reads as a boolean, in any case, as before this check existed
+    case "${!var,,}" in
+        "" | true | false | yes | no | on | off) ;;
         *) fail "${var} must be True or False, got '${!var}'" ;;
     esac
 done
@@ -44,6 +45,7 @@ jinja2 \
     -D OVERWRITE="${OVERWRITE}" \
     -D EXIF_TRANSPOSE="${EXIF_TRANSPOSE}" \
     -D ALLOW_DOWNLOAD="${ALLOW_DOWNLOAD}" \
+    -D EXIF_GPS="${EXIF_GPS}" \
     -D RECURSIVE="${RECURSIVE}" \
     -D RECURSIVE_NAME_PATTERN="${RECURSIVE_NAME_PATTERN}" \
     -D FACE_TAG_ENABLE="${FACE_TAG_ENABLE}" \
