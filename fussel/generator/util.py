@@ -34,7 +34,8 @@ def quote_url(url):
     """
     match = URL_ORIGIN.match(url)
     origin = match.group(0) if match else ""
-    return origin + quote(url[len(origin) :])
+    # Repeated slashes in the path would be a different key on some hosts, as normpath used to clean them up
+    return origin + quote(re.sub("/{2,}", "/", url[len(origin) :]))
 
 
 def find_unique_slug(slugs, lock, name):
