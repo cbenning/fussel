@@ -637,17 +637,37 @@ class Collection extends Component {
     }
   }
 
+  // Keep the pan offset within the zoomed image's overflow at the given zoom
+  // level; at 1x there is nothing to pan, so it resets to the centre.
+  clampPan = (zoomLevel, panX, panY) => {
+    const img = this.currentImageRef;
+    const container = img && img.parentElement;
+    if (zoomLevel <= 1.0 || !container) {
+      return { panX: 0, panY: 0 };
+    }
+    const containerRect = container.getBoundingClientRect();
+    // offsetWidth/Height are the unscaled layout size; the CSS scale() multiplies them
+    const maxPanX = Math.max(0, (img.offsetWidth * zoomLevel - containerRect.width) / 2);
+    const maxPanY = Math.max(0, (img.offsetHeight * zoomLevel - containerRect.height) / 2);
+    return {
+      panX: Math.max(-maxPanX, Math.min(maxPanX, panX)),
+      panY: Math.max(-maxPanY, Math.min(maxPanY, panY))
+    };
+  }
+
   // Zoom handlers
   handleZoomIn = () => {
-    this.setState(prevState => ({
-      zoomLevel: Math.min(4.0, prevState.zoomLevel + 0.25)
-    }));
+    this.setState(prevState => {
+      const zoomLevel = Math.min(4.0, prevState.zoomLevel + 0.25);
+      return { zoomLevel, ...this.clampPan(zoomLevel, prevState.panX, prevState.panY) };
+    });
   }
 
   handleZoomOut = () => {
-    this.setState(prevState => ({
-      zoomLevel: Math.max(1.0, prevState.zoomLevel - 0.25)
-    }));
+    this.setState(prevState => {
+      const zoomLevel = Math.max(1.0, prevState.zoomLevel - 0.25);
+      return { zoomLevel, ...this.clampPan(zoomLevel, prevState.panX, prevState.panY) };
+    });
   }
 
   handleResetZoom = () => {
@@ -676,6 +696,22 @@ class Collection extends Component {
         this.closeModal();
       }
       return;
+    }
+
+    // + and - zoom (= is + without Shift on many layouts); leave Ctrl/Cmd +/- to the browser
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.handleZoomIn();
+        return;
+      }
+      if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.handleZoomOut();
+        return;
+      }
     }
 
     // Arrow keys for panning when zoomed
