@@ -664,10 +664,12 @@ class Photo:
             # Sizes larger than the photo all map to the same file, so skip one already written in this run
             if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
                 with Image.open(resize_from) as im:
+                    # Keep the colour profile, or Display P3 and Adobe RGB photos change colour
+                    icc_profile = im.info.get("icc_profile")
                     if Config.instance().exif_transpose:
                         im = ImageOps.exif_transpose(im)
                     im.thumbnail(new_size)
-                    im.save(new_sub_photo)
+                    im.save(new_sub_photo, icc_profile=icc_profile)
                 # Pillow carries some metadata over to the resized copy
                 if not keep_gps and not scrub_file(new_sub_photo):
                     os.remove(new_sub_photo)

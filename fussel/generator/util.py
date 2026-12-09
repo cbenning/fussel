@@ -164,6 +164,8 @@ def apply_watermark(base_image_path, watermark_image, watermark_ratio):
     """
     with Image.open(base_image_path) as opened_image:
         image_format = opened_image.format
+        # An RGB profile still fits the RGBA result. A CMYK or greyscale profile does not, so drop it
+        icc_profile = opened_image.info.get("icc_profile") if opened_image.mode in ("RGB", "RGBA", "P") else None
         width, height = opened_image.size
         orig_watermark_width, orig_watermark_height = watermark_image.size
         watermark_width = int(width * watermark_ratio)
@@ -179,7 +181,7 @@ def apply_watermark(base_image_path, watermark_image, watermark_ratio):
     # JPEG cannot store an alpha channel
     if image_format in ("JPEG", "MPO"):
         composed = composed.convert("RGB")
-    composed.save(base_image_path, format=image_format)
+    composed.save(base_image_path, format=image_format, icc_profile=icc_profile)
 
 
 def pick_album_thumbnail(album_photos):
