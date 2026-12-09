@@ -72,6 +72,7 @@ def test_defaults_when_nothing_is_set():
         assert lookup(config, STRING_VARS[var]) == expected, var
     assert config["gallery"]["overwrite"] is False
     assert config["gallery"]["exif_transpose"] is False
+    assert config["gallery"]["exif"]["gps"] is False
     assert config["gallery"]["parallel_tasks"] == 1
     assert config["gallery"]["albums"]["recursive"] is True
     assert config["gallery"]["people"]["enable"] is True
@@ -84,6 +85,7 @@ def test_non_string_values_keep_their_type():
         OVERWRITE="True",
         EXIF_TRANSPOSE="True",
         ALLOW_DOWNLOAD="False",
+        EXIF_GPS="True",
         RECURSIVE="False",
         FACE_TAG_ENABLE="False",
         WATERMARK_ENABLE="False",
@@ -94,6 +96,7 @@ def test_non_string_values_keep_their_type():
     assert config["gallery"]["overwrite"] is True
     assert config["gallery"]["exif_transpose"] is True
     assert config["gallery"]["allow_download"] is False
+    assert config["gallery"]["exif"]["gps"] is True
     assert config["gallery"]["albums"]["recursive"] is False
     assert config["gallery"]["people"]["enable"] is False
     assert config["gallery"]["watermark"]["enable"] is False

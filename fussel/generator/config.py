@@ -73,6 +73,7 @@ class Config:
     supported_extensions: tuple[str, ...]
     parallel_tasks: int
     exif_transpose: bool
+    exif_gps: bool
     allow_download: bool
     photos_sort_by: str
     photos_sort_order: str
@@ -127,6 +128,8 @@ class Config:
         instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", _parallel_tasks))
 
         instance.exif_transpose = get_bool(yaml_config, "gallery.exif_transpose", False)
+        # Only true publishes locations: a quoted "false" must not count as set
+        instance.exif_gps = str(yaml_config.getKey("gallery.exif.gps", False)).strip().lower() == "true"
 
         instance.allow_download = get_bool(yaml_config, "gallery.allow_download", True)
 
