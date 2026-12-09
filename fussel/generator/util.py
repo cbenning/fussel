@@ -1,9 +1,9 @@
 import os
 
-from PIL import Image, ImageOps
+from PIL import Image
 from slugify import slugify
 
-from .config import DEFAULT_JPEG_QUALITY, Config
+from .config import Config
 
 
 def is_supported_album(path):
@@ -157,17 +157,15 @@ def calculate_face_crop_dimensions(input_size, face_size, face_position):
     return left, top, right, bottom
 
 
-def apply_watermark(base_image_path, watermark_image, watermark_ratio, jpeg_quality=DEFAULT_JPEG_QUALITY):
+def apply_watermark(base_image_path, watermark_image, watermark_ratio):
     """Draw the watermark in the bottom-right corner of the image file, in place.
 
     Images too small to hold a watermark at least one pixel wide and high are left unchanged.
     """
     with Image.open(base_image_path) as opened_image:
         image_format = opened_image.format
-        # A profile for other colour modes would not match the RGB(A) result
-        icc_profile = opened_image.info.get("icc_profile") if opened_image.mode in ("RGB", "RGBA") else None
-        # Draw on the image as displayed: a JPEG copy may keep an EXIF Orientation tag, which this applies
-        opened_image = ImageOps.exif_transpose(opened_image)
+        # An RGB profile still fits the RGBA result. A CMYK or greyscale profile does not, so drop it
+        icc_profile = opened_image.info.get("icc_profile") if opened_image.mode in ("RGB", "RGBA", "P") else None
         width, height = opened_image.size
         orig_watermark_width, orig_watermark_height = watermark_image.size
         watermark_width = int(width * watermark_ratio)
@@ -180,12 +178,10 @@ def apply_watermark(base_image_path, watermark_image, watermark_ratio, jpeg_qual
         watermark = watermark_image.convert("RGBA").resize((watermark_width, watermark_height))
         composed.alpha_composite(watermark, dest=(width - watermark_width, height - watermark_height))
 
-    save_options = {"icc_profile": icc_profile}
     # JPEG cannot store an alpha channel
     if image_format in ("JPEG", "MPO"):
         composed = composed.convert("RGB")
-        save_options["quality"] = jpeg_quality
-    composed.save(base_image_path, format=image_format, **save_options)
+    composed.save(base_image_path, format=image_format, icc_profile=icc_profile)
 
 
 def pick_album_thumbnail(album_photos):

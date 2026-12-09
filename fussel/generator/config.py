@@ -9,7 +9,6 @@ DEFAULT_OUTPUT_PATH = "site/"
 DEFAULT_SITE_TITLE = "Fussel Gallery"
 DEFAULT_PEOPLE_MANIFEST_PHOTOS = 6
 DEFAULT_PHOTO_SIZES = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
-DEFAULT_JPEG_QUALITY = 75  # Pillow's default
 
 
 def resolve_watermark_path(path):
@@ -47,7 +46,7 @@ class Config:
     supported_extensions: tuple[str, ...]
     parallel_tasks: int
     exif_transpose: bool
-    jpeg_quality: int
+    exif_gps: bool
     allow_download: bool
     photos_sort_by: str
     photos_sort_order: str
@@ -102,7 +101,8 @@ class Config:
         instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", _parallel_tasks))
 
         instance.exif_transpose = bool(yaml_config.getKey("gallery.exif_transpose", False))
-        instance.jpeg_quality = int(yaml_config.getKey("gallery.jpeg_quality", DEFAULT_JPEG_QUALITY))
+        # Only true publishes locations: a quoted "false" must not count as set
+        instance.exif_gps = str(yaml_config.getKey("gallery.exif.gps", False)).strip().lower() == "true"
 
         instance.allow_download = bool(yaml_config.getKey("gallery.allow_download", True))
 

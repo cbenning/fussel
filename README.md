@@ -203,8 +203,6 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
 | EXIF transpose | Yes | Partial (only if EXIF orientation present) | No | Partial (only if EXIF orientation present) | Partial (only if EXIF orientation present) |
-| Orientation kept without transpose | Yes | No | No | No | No |
-| Colour (ICC) profile kept in resized copies | Yes | Yes | No | Yes | Yes |
 | Watermark | Yes | Yes | Yes | Yes | Yes |
 
 **What happens when a feature is unsupported:**
@@ -227,9 +225,14 @@ gallery:
   overwrite: False                   # Force rebuild all photos
   parallel_tasks: 4                  # Parallel processing workers
   exif_transpose: False              # Use EXIF rotation data
-  jpeg_quality: 75                   # JPEG quality of resized copies (1-95)
   allow_download: True               # Allow downloading original photos
+  exif:
+    gps: False                       # Publish GPS location (info panel and downloaded originals)
 ```
+
+GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and does not search files for GPS fields. Instead it rebuilds every published image from a list of what may stay: the picture itself (never re-encoded in originals), the colour profile, animation settings, and the basic camera, lens, exposure, date, orientation, artist and copyright EXIF tags. Everything else is removed from the originals offered for download, whether or not they have a location: XMP (including ratings, keywords, captions and face tags), IPTC, comments, maker notes, embedded thumbnails, extra pictures in multi-picture JPEGs (stereo pairs, HDR gain maps) and videos appended to motion photos. Face tags and dates in the gallery are still read from your input files.
+
+If a file cannot be rebuilt with certainty (damaged files, animated AVIF, AVIF with unfamiliar parts, and formats other than JPEG, PNG, GIF, WebP and AVIF), the photo still appears in the gallery from its resized copies, but without a download button. Each such photo is named in the output. Location that is visible in the picture, or typed into the file name or the artist or copyright tags, is not removed.
 
 ### Album Settings
 
@@ -291,8 +294,8 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `PARALLEL_TASKS` - Number of parallel workers (default: 1)
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
-- `JPEG_QUALITY` - JPEG quality of resized copies, 1-95 (default: 75)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
+- `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
 - `SITE_TITLE` - Gallery title (default: "Fussel Gallery")
@@ -313,8 +316,8 @@ docker run \
   -e PARALLEL_TASKS="4" \
   -e OVERWRITE="False" \
   -e EXIF_TRANSPOSE="False" \
-  -e JPEG_QUALITY="75" \
   -e ALLOW_DOWNLOAD="True" \
+  -e EXIF_GPS="False" \
   -e RECURSIVE="True" \
   -e RECURSIVE_NAME_PATTERN="{parent_album} > {album}" \
   -e FACE_TAG_ENABLE="True" \
@@ -422,6 +425,12 @@ fussel/
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
+
+## ⬆️ Upgrading: GPS location is now off by default
+
+Earlier versions published each photo's GPS location in the info panel and in the original files offered for download. Fussel now leaves it out unless you set `gallery.exif.gps: True` (Docker: `EXIF_GPS=True`). You do not need `overwrite: True`: the next run first cleans every image already in `<output>/static/_gallery/albums` (deleting any it cannot clean, which is then generated again), and afterwards deletes originals that it did not publish, such as those of removed or broken photos and removed albums. Copies of your gallery already uploaded elsewhere keep the location until you upload the new output and delete the files that are gone; an upload that only adds files is not enough. Because every output file is read on each run, runs on large galleries take longer.
+
+The run stops with an error if the input folder lies inside `<output>/static/_gallery`, or if a link leads from there into the input folder.
 
 ## ⬆️ Upgrading a clone from Yarn to npm
 

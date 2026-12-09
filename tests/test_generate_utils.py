@@ -6,7 +6,7 @@ import os
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
-from PIL import Image, ImageOps
+from PIL import Image
 
 from fussel.generator.generate import Albums, Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
 
@@ -627,13 +627,9 @@ class TestPhotos:
         assert photos.photos[1] is p_valid
 
 
-@pytest.mark.parametrize("exif_transpose", [True, False])
-def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpose):
-    """Reported width/height must match the displayed aspect ratio of the generated thumbnail.
-
-    With exif_transpose the thumbnail is rotated. Without it, a JPEG thumbnail keeps the
-    Orientation tag, so browsers rotate it. Either way it displays as portrait.
-    """
+@pytest.mark.parametrize("exif_transpose, expected_size", [(True, (300, 400)), (False, (400, 300))])
+def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpose, expected_size):
+    """Reported width/height must match the aspect ratio of the generated thumbnail."""
     exif = Image.Exif()
     exif[274] = 6  # rotated 90 degrees
     Image.new("RGB", (400, 300)).save(tmp_path / "photo.jpg", exif=exif)
@@ -645,14 +641,12 @@ def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpos
             people_enabled=False,
             exif_transpose=exif_transpose,
             photo_sizes=[(200, 200)],
-            jpeg_quality=75,
         )
         photo = Photo.process_photo("/ext", str(tmp_path / "photo.jpg"), "photo.jpg", "photo", str(tmp_path), None)
 
-    assert (photo.width, photo.height) == (300, 400)
+    assert (photo.width, photo.height) == expected_size
     with Image.open(tmp_path / os.path.basename(photo.src)) as thumb:
-        displayed = ImageOps.exif_transpose(thumb)
-        assert (displayed.width > displayed.height) == (photo.width > photo.height)
+        assert (thumb.width > thumb.height) == (photo.width > photo.height)
 
 
 @pytest.mark.parametrize("image_format, extension", [("PNG", ".jpg"), ("GIF", ".jpeg"), ("JPEG", ".png")])

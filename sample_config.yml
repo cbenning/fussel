@@ -17,20 +17,22 @@ gallery:
   parallel_tasks: 1
 
   # Attempt to orient the photo based on embedded EXIF data
-  # When False, resized JPEG copies keep the EXIF orientation tag, so browsers still
-  # show them the right way up. Other formats are shown as stored.
   # Default: exif_transpose: False
   exif_transpose: False
-
-  # JPEG quality of the resized copies (1-95). Higher is sharper but larger.
-  # Default: 75
-  jpeg_quality: 75
 
   # Allow users to download original quality photos from the photo modal
   # When set to False, prevents right-click save and drag-to-save, but determined
   # users can still access images through browser dev tools or view source.
   # Default: True
   allow_download: True
+
+  exif:
+    # Publish each photo's GPS location. When False, the location is left out of the
+    # info panel, and originals offered for download are rebuilt with only the picture,
+    # colour profile and basic camera tags (XMP, IPTC, comments and maker notes are
+    # removed). Originals that cannot be rebuilt are not offered for download.
+    # Default: False
+    gps: False
 
   albums:
     # Enable/disable albums view
