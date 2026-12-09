@@ -5,6 +5,7 @@ Tests for Albums class in fussel.generator.generate module.
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from PIL import Image
 
 from fussel.generator.generate import Album, Albums, Config, Photo
 
@@ -210,6 +211,106 @@ class TestAlbumsMethods:
 
         # Verify album was added
         assert len(albums.albums) > 0 or mock_find_slug.called
+
+
+class TestSymlinkLoops:
+    """A symlink back to a parent folder must not make recursive album processing loop (#244)."""
+
+    def setup_method(self):
+        Albums._instance = None
+
+    def teardown_method(self):
+        Albums._instance = None
+        Config._instance = None
+
+    def _config(self):
+        yaml_config = Mock()
+        yaml_config.getKey = Mock(
+            side_effect=lambda key, default=None: {"gallery.albums.recursive": True}.get(key, default)
+        )
+        Config.init(yaml_config)
+        return yaml_config
+
+    def _run(self, root, tmp_path):
+        yaml_config = self._config()
+        albums = Albums.instance()
+        # Photos are not processed here, only the folder walk and which albums it produces
+        with patch("fussel.generator.generate.Pool") as pool:
+            pool.return_value.__enter__.return_value.map.side_effect = lambda _f, jobs: [
+                (job[1], Mock(src="s", date=None), []) for job in jobs
+            ]
+            with patch("fussel.generator.generate.pick_album_thumbnail", return_value="s"):
+                albums.process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
+        return albums
+
+    def test_symlink_to_parent_is_skipped(self, tmp_path, capsys):
+        root = tmp_path / "in"
+        (root / "Trip" / "Day 1").mkdir(parents=True)
+        (root / "Trip" / "Day 1" / "back").symlink_to(root / "Trip")
+        (root / "Trip" / "loop").symlink_to(root)
+        yaml_config = self._config()
+
+        Albums.instance().process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
+
+        assert sorted(Albums.instance().slugs) == ["trip", "trip-day-1"]
+        out = capsys.readouterr().out
+        assert "Skipping" in out and "loop" in out and "back" in out
+
+    def test_symlink_to_itself_is_skipped(self, tmp_path):
+        root = tmp_path / "in"
+        (root / "Trip").mkdir(parents=True)
+        (root / "Trip" / "self").symlink_to(".")
+        yaml_config = self._config()
+
+        Albums.instance().process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
+
+        assert sorted(Albums.instance().slugs) == ["trip"]
+
+    @pytest.mark.parametrize(
+        "real, link",
+        [
+            ("Zoo", "Birthday/see also"),  # the link sorts before the real folder
+            ("2023/Rome", "0 Favourites/Rome"),
+            ("Birthday", "Zoo/see also"),  # and after it
+        ],
+    )
+    def test_link_that_does_not_loop_does_not_hide_the_real_folder(self, tmp_path, capsys, real, link):
+        root = tmp_path / "in"
+        (root / real).mkdir(parents=True)
+        Image.new("RGB", (8, 8)).save(root / real / "one.jpg")
+        (root / link).parent.mkdir(parents=True, exist_ok=True)
+        (root / link).symlink_to(root / real)
+
+        albums = self._run(root, tmp_path)
+
+        expected = {real.replace("/", " > "), link.replace("/", " > ")}
+        assert {album.name for album in albums.albums.values()} == expected
+        assert "Skipping" not in capsys.readouterr().out
+
+    def test_link_above_the_input_folder_publishes_nothing_else(self, tmp_path, capsys):
+        home = tmp_path / "home"
+        root = home / "gallery"
+        (root / "Trip").mkdir(parents=True)
+        (home / "Private").mkdir()
+        Image.new("RGB", (8, 8)).save(home / "Private" / "secret.jpg")
+        (root / "Trip" / "up").symlink_to(home)
+
+        self._run(root, tmp_path)
+
+        assert sorted(Albums.instance().slugs) == ["trip"]
+        assert "Skipping" in capsys.readouterr().out
+
+    def test_loop_through_a_folder_outside_the_input_is_skipped(self, tmp_path):
+        root = tmp_path / "in"
+        (root / "Trip").mkdir(parents=True)
+        outside = tmp_path / "archive" / "2023" / "Rome"
+        outside.mkdir(parents=True)
+        (root / "Trip" / "Rome").symlink_to(outside)
+        (outside / "up").symlink_to(tmp_path / "archive")
+
+        self._run(root, tmp_path)
+
+        assert sorted(Albums.instance().slugs) == ["trip", "trip-rome"]
 
 
 class TestProcessPathOrder:

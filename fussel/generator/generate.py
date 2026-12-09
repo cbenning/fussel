@@ -756,6 +756,14 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def _is_same_or_above(folder, other):
+    """True if folder is other, or one of the folders that contain it. Both must be real paths."""
+    try:
+        return os.path.commonpath([folder, other]) == folder
+    except ValueError:  # on Windows, paths on different drives have nothing in common
+        return False
+
+
 def _init_worker(yaml_config):
     # Re-initialize Config in worker process
     Config.init(yaml_config)
@@ -778,6 +786,7 @@ class Albums:
         self.albums: dict = {}
         self.slugs = set()
         self.slugs_lock = RLock()
+        self.open_dirs: set = set()  # real paths of the input folder and the album folders being walked
 
     def json_dump_obj(self):
         return self.albums
@@ -799,6 +808,8 @@ class Albums:
 
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
+        # The input folder is not an album itself, but a link back to it must not be imported
+        self.open_dirs.add(os.path.realpath(root_path))
         # Sorted, so albums whose names slugify the same get the same slugs on every run
         entries = list(map(lambda e: os.path.join(root_path, e), sorted(os.listdir(root_path))))
         paths = list(filter(lambda e: is_supported_album(e), entries))
@@ -822,6 +833,17 @@ class Albums:
         standalone = pending is None
         if standalone:
             pending = []
+
+        # A symlink to a folder being walked, or to one above it, would recurse forever or climb out of the
+        # input folder. Other links, including a second path to the same folder, are ordinary albums.
+        real_dir = os.path.realpath(album_dir)
+        if any(_is_same_or_above(real_dir, open_dir) for open_dir in self.open_dirs):
+            print(
+                f"[yellow]Skipping [magenta]{album_dir}[/magenta]: "
+                "links back to the input folder, a parent album or a folder above them[/yellow]"
+            )
+            return
+        self.open_dirs.add(real_dir)
 
         unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
         print(
@@ -872,6 +894,8 @@ class Albums:
                 self.process_album_path(
                     sub_album_dir, sub_album_name, output_albums_photos_path, external_root, yaml_config, pending
                 )
+
+        self.open_dirs.discard(real_dir)
 
         if standalone:
             self.finish_albums(pending, yaml_config)
