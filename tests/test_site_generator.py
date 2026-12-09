@@ -39,7 +39,7 @@ class TestSiteGenerator:
         assert generator.unique_person_slugs == {}
         assert Config.instance() is not None
 
-    def _generate(self, tmp_path, overwrite=False):
+    def _generate(self, tmp_path, overwrite=False, http_root="/"):
         """Run a real generate() over one tiny album, returning the output dir."""
         from PIL import Image
 
@@ -59,7 +59,7 @@ class TestSiteGenerator:
                         "people": {"enable": False},
                         "watermark": {"enable": False},
                     },
-                    "site": {"title": "Test Gallery", "http_root": "/"},
+                    "site": {"title": "Test Gallery", "http_root": http_root},
                 }
             )
         )
@@ -79,6 +79,27 @@ class TestSiteGenerator:
         assert len(json.loads((data_dir / "photos.json").read_text())) == 1
         assert json.loads((data_dir / "people.json").read_text()) == {}
         assert (output / "static" / "_gallery" / "albums" / "trip").is_dir()
+
+    @pytest.mark.parametrize(
+        "http_root,prefix",
+        [
+            ("/", "/static/_gallery/albums/trip/"),
+            ("/my/album/", "/my/album/static/_gallery/albums/trip/"),
+            ("https://example.com/my/album/", "https://example.com/my/album/static/_gallery/albums/trip/"),
+            ("https://example.com:8443/my album", "https://example.com:8443/my%20album/static/_gallery/albums/trip/"),
+        ],
+    )
+    def test_photo_urls_use_http_root(self, tmp_path, http_root, prefix):
+        """A full-URL http_root keeps its scheme and host; only the path part is URL-encoded (#233)."""
+        output = self._generate(tmp_path, http_root=http_root)
+
+        photo = json.loads((output / "static" / "_gallery" / "data" / "albums.json").read_text())["trip"]["photos"][0]
+        urls = [photo["src"], photo["thumb"], photo["originalSrc"]]
+        for value in photo["srcSet"].values():
+            urls += value if isinstance(value, list) else [value]  # a plain string since #270
+        for url in urls:
+            assert url.startswith(prefix), url
+            assert "\\" not in url
 
     def test_generate_writes_people_manifest_at_site_root(self, tmp_path):
         """people.json goes next to index.html, and is removed again when people are disabled."""
