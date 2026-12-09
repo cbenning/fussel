@@ -232,6 +232,8 @@ gallery:
     gps: False                       # Publish GPS location (info panel and downloaded originals)
 ```
 
+Settings that are on or off accept `true` or `false` (also `yes`, `no`, `on`, `off`, in any case). Numbers such as `1` and `0` are an error. A section that is written as a value, for example `people: false`, is also an error: write `people:` with `enable: false` under it.
+
 With `allow_download: False`, original files are not copied into the site, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. Visitors can still save the resized images they are shown, for example with the browser's developer tools or a screenshot. Resized images are limited by width only (`photo_sizes`, 1600px wide by default), so a photo narrower than that, such as a tall portrait, is shown at its full resolution.
 
 GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and does not search files for GPS fields. Instead it rebuilds every published image from a list of what may stay: the picture itself (never re-encoded in originals), the colour profile, animation settings, and the basic camera, lens, exposure, date, orientation, artist and copyright EXIF tags. Everything else is removed from the originals offered for download, whether or not they have a location: XMP (including ratings, keywords, captions and face tags), IPTC, comments, maker notes, embedded thumbnails, extra pictures in multi-picture JPEGs (stereo pairs, HDR gain maps) and videos appended to motion photos. Face tags and dates in the gallery are still read from your input files.

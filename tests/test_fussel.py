@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from fussel.fussel import YamlConfig, main, parse_args
+from fussel.generator import SiteGenerator
 
 
 class TestYamlConfig:
@@ -173,3 +174,111 @@ class TestMain:
     def test_missing_config_file_exits(self, temp_dir):
         with pytest.raises(SystemExit):
             YamlConfig(os.path.join(temp_dir, "nope.yml"))
+
+
+class TestYamlConfigMissingValues:
+    """Missing, empty or null settings give defaults or a clear error, never a traceback (#232)."""
+
+    def write(self, tmp_path, text):
+        path = tmp_path / "config.yml"
+        path.write_text(text)
+        return str(path)
+
+    def test_missing_output_path_defaults_to_site(self, tmp_path, monkeypatch):
+        (tmp_path / "in").mkdir()
+        monkeypatch.chdir(tmp_path)
+        config = YamlConfig(self.write(tmp_path, f"gallery:\n  input_path: {tmp_path / 'in'}\n"))
+
+        assert config.getKey("gallery.output_path", "site/") == "site/"
+
+    def test_null_output_path_is_treated_as_missing(self, tmp_path, monkeypatch):
+        (tmp_path / "in").mkdir()
+        monkeypatch.chdir(tmp_path)
+        config = YamlConfig(self.write(tmp_path, f"gallery:\n  input_path: {tmp_path / 'in'}\n  output_path:\n"))
+
+        assert config.getKey("gallery.output_path", "site/") == "site/"
+
+    def test_empty_section_returns_default(self, tmp_path):
+        (tmp_path / "in").mkdir()
+        config = YamlConfig(
+            self.write(tmp_path, f"gallery:\n  input_path: {tmp_path / 'in'}\n  output_path: {tmp_path}\n  people:\n")
+        )
+
+        assert config.getKey("gallery.people.enable", True) is True
+        assert config.getKey("gallery.people.enable") is None
+
+    def test_null_top_level_key_returns_default(self, tmp_path):
+        (tmp_path / "in").mkdir()
+        config = YamlConfig(
+            self.write(tmp_path, f"site:\ngallery:\n  input_path: {tmp_path / 'in'}\n  output_path: {tmp_path}\n")
+        )
+
+        assert config.getKey("site", "x") == "x"
+        assert config.getKey("site.title", "Fussel Gallery") == "Fussel Gallery"
+
+    def test_missing_input_path_exits_with_message(self, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(self.write(tmp_path, f"gallery:\n  output_path: {tmp_path}\n"))
+
+        assert exc.value.code == 1
+        assert "gallery.input_path" in capsys.readouterr().out
+
+    def test_empty_config_file_exits_with_message(self, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(self.write(tmp_path, ""))
+
+        assert exc.value.code == 1
+        assert "empty" in capsys.readouterr().out
+
+    def test_missing_config_file_exits_with_code_1(self, tmp_path):
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(str(tmp_path / "nope.yml"))
+
+        assert exc.value.code == 1
+
+    def test_invalid_input_path_exits_with_code_1(self, tmp_path):
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(self.write(tmp_path, f"gallery:\n  input_path: {tmp_path / 'missing'}\n"))
+
+        assert exc.value.code == 1
+
+
+class TestSectionWrittenAsValue:
+    """A section that is not a set of settings is an error, not silently the default (#232).
+
+    Ignoring it would leave a feature on that the user tried to switch off.
+    """
+
+    @pytest.mark.parametrize(
+        "gallery, section",
+        [
+            ("  people: false\n", "gallery.people"),
+            ("  people:\n    enable False\n", "gallery.people"),  # missing colon
+            ("  people:\n    - enable: false\n", "gallery.people"),
+            ("  watermark: off\n", "gallery.watermark"),
+            ("  albums: no\n", "gallery.albums"),
+            ("  photos: []\n", "gallery.photos"),
+            ("site: false\n", "site"),
+        ],
+    )
+    def test_exits_naming_the_section(self, tmp_path, capsys, gallery, section):
+        (tmp_path / "in").mkdir()
+        path = tmp_path / "config.yml"
+        path.write_text(f"gallery:\n  input_path: {tmp_path / 'in'}\n  output_path: {tmp_path / 'out'}\n{gallery}")
+
+        with pytest.raises(SystemExit) as exc:
+            SiteGenerator(YamlConfig(str(path)))
+
+        assert exc.value.code == 1
+        assert f"{section} must be a section of settings" in capsys.readouterr().out
+        assert not (tmp_path / "out").exists()
+
+    def test_gallery_written_as_a_value_exits_naming_it(self, tmp_path, capsys):
+        path = tmp_path / "config.yml"
+        path.write_text("gallery: photos\n")
+
+        with pytest.raises(SystemExit) as exc:
+            YamlConfig(str(path))
+
+        assert exc.value.code == 1
+        assert "gallery must be a section of settings, got 'photos'" in capsys.readouterr().out

@@ -28,7 +28,7 @@ def main():
         sys.exit(1)
 
     # Get output path
-    output_path = cfg.get("gallery", {}).get("output_path", "site/")
+    output_path = ((cfg or {}).get("gallery") or {}).get("output_path") or "site/"
 
     # Handle relative paths
     if not os.path.isabs(output_path):
