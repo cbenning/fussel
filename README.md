@@ -281,6 +281,8 @@ site:
   title: "Fussel Gallery"            # Browser tab title
 ```
 
+`http_root` affects only the photo URLs. Fussel writes each photo and face thumbnail URL into the gallery data as `<http_root>static/_gallery/albums/<album-slug>/<file>`, so with `http_root: "/photos/"` a photo URL looks like `/photos/static/_gallery/albums/summer-2024/1024x768_beach-jpg.jpg`. Set it to the path the gallery is served from. The web app itself and the public `people.json` use relative URLs and work under any path, whatever `http_root` is.
+
 ## 🐳 Docker Configuration
 
 This section provides detailed information about Docker configuration options. For a quick start, see the [Docker Quick Start](#option-2-using-docker-no-python-required) section above.
@@ -516,7 +518,7 @@ Your existing `output_path` will be updated in-place.
 | JS build tool | react-scripts (CRA) | Vite |
 | JS test runner | Jest | Vitest |
 | `massedit` dependency | required | removed |
-| Python version | 3.8+ | 3.9+ |
+| Python version | 3.8+ | 3.11.5+ |
 
 ## ❓ FAQ
 
