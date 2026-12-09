@@ -2,7 +2,9 @@
 
 import json
 import os
+import posixpath
 import shutil
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from multiprocessing import Pool
@@ -28,6 +30,7 @@ from .util import (
     is_supported_album,
     is_supported_photo,
     pick_album_thumbnail,
+    quote_url,
 )
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -239,12 +242,17 @@ class People:
                 with Image.open(largest_src) as im:
                     face_size = face.geometry.w, face.geometry.h
                     face_position = face.geometry.x, face.geometry.y
-                    new_face_photo = os.path.join(output_path, "%s_%s" % (person.slug, os.path.basename(original_src)))
+                    # Named after the photo slug like the other generated images, never the original file name.
+                    # The face_ prefix keeps a person called "Original" or "600x400" from hitting another copy.
+                    new_face_photo = os.path.join(
+                        output_path,
+                        "face_%s_%s%s" % (person.slug, os.path.basename(photo.slug), extract_extension(original_src)),
+                    )
                     box = calculate_face_crop_dimensions(im.size, face_size, face_position)
                     im_cropped = im.crop(box)
                     im_cropped.save(new_face_photo)
                     self.thumbnail_files.add(new_face_photo)
-                    person.src = "%s/%s" % (external_path, os.path.basename(new_face_photo))
+                    person.src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
 
         return faces
 
@@ -329,8 +337,8 @@ class Photo:
         return {k: v for k, v in self.__dict__.items() if not (k == "originalSrc" and v is None)}
 
     @classmethod
-    def _extract_date(cls, photo):
-        """Extract the capture date from a photo file.
+    def _extract_date(cls, photo, image=None):
+        """Extract the capture date from a photo file, or from image, the same file already open.
 
         Tries EXIF, then XMP, then the file modification time. Returns an ISO-format
         date string, or None if nothing could be found.
@@ -338,7 +346,7 @@ class Photo:
         date_str = None
 
         try:
-            with Image.open(photo) as im:
+            with nullcontext(image) if image is not None else Image.open(photo) as im:
                 date_str = cls._exif_date(im) or cls._xmp_date(im)
         except Exception:
             pass
@@ -390,8 +398,8 @@ class Photo:
         return None
 
     @classmethod
-    def _extract_exif(cls, photo):
-        """Extract camera and shot metadata from a photo's EXIF data."""
+    def _extract_exif(cls, photo, image=None):
+        """Extract camera and shot metadata from a photo's EXIF data. image is the same file already open."""
         result = {}
 
         exposure_programs = {
@@ -432,7 +440,7 @@ class Photo:
         }
 
         try:
-            with Image.open(photo) as im:
+            with nullcontext(image) if image is not None else Image.open(photo) as im:
                 if not hasattr(im, "getexif"):
                     return result
                 base_exif = im.getexif()
@@ -582,10 +590,6 @@ class Photo:
             output_path, "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
         )
 
-        # Extract date and EXIF metadata from ORIGINAL file (before copying/modifying)
-        date_str = cls._extract_date(photo)
-        exif_data = cls._extract_exif(photo)
-
         # Verify original first to avoid PIL errors later when generating thumbnails etc
         try:
             with Image.open(photo) as im:
@@ -594,6 +598,10 @@ class Photo:
             # Unfortunately verify only catches a few defective images, this transpose catches more. Verify requires subsequent reopen according to Pillow docs.
             with Image.open(photo) as im2:
                 im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is
+                # open. After the transpose, so that a failure to decode is not hidden by reading the metadata.
+                date_str = cls._extract_date(photo, im2)
+                exif_data = cls._extract_exif(photo, im2)
         except Exception as e:
             raise PhotoProcessingFailure(message="Image Verification: " + str(e))
 
@@ -664,10 +672,12 @@ class Photo:
             # Sizes larger than the photo all map to the same file, so skip one already written in this run
             if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
                 with Image.open(resize_from) as im:
+                    # Keep the colour profile, or Display P3 and Adobe RGB photos change colour
+                    icc_profile = im.info.get("icc_profile")
                     if Config.instance().exif_transpose:
                         im = ImageOps.exif_transpose(im)
                     im.thumbnail(new_size)
-                    im.save(new_sub_photo)
+                    im.save(new_sub_photo, icc_profile=icc_profile)
                 # Pillow carries some metadata over to the resized copy
                 if not keep_gps and not scrub_file(new_sub_photo):
                     os.remove(new_sub_photo)
@@ -682,21 +692,21 @@ class Photo:
                         os.remove(new_sub_photo)
                         raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
                 generated.add(new_sub_photo)
-            srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
+            srcSet[str(size) + "w"] = ["%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))]
 
         print(msg)
 
         # Construct original photo path for downloads
         original_src = None
         if has_original:
-            original_src = "%s/%s" % (quote(external_path), quote(os.path.basename(new_original_photo)))
+            original_src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_original_photo)))
 
         photo_obj = Photo(
             filename,
             width,
             height,
-            "%s/%s" % (quote(external_path), quote(os.path.basename(largest_src))),
-            "%s/%s" % (quote(external_path), quote(os.path.basename(smallest_src))),
+            "%s/%s" % (quote_url(external_path), quote(os.path.basename(largest_src))),
+            "%s/%s" % (quote_url(external_path), quote(os.path.basename(smallest_src))),
             slug,
             srcSet,
             original_src,
@@ -748,6 +758,14 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def _is_same_or_above(folder, other):
+    """True if folder is other, or one of the folders that contain it. Both must be real paths."""
+    try:
+        return os.path.commonpath([folder, other]) == folder
+    except ValueError:  # on Windows, paths on different drives have nothing in common
+        return False
+
+
 def _init_worker(yaml_config):
     # Re-initialize Config in worker process
     Config.init(yaml_config)
@@ -770,6 +788,7 @@ class Albums:
         self.albums: dict = {}
         self.slugs = set()
         self.slugs_lock = RLock()
+        self.open_dirs: set = set()  # real paths of the input folder and the album folders being walked
 
     def json_dump_obj(self):
         return self.albums
@@ -791,15 +810,42 @@ class Albums:
 
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
 
-        entries = list(map(lambda e: os.path.join(root_path, e), os.listdir(root_path)))
+        # The input folder is not an album itself, but a link back to it must not be imported
+        self.open_dirs.add(os.path.realpath(root_path))
+        # Sorted, so albums whose names slugify the same get the same slugs on every run
+        entries = list(map(lambda e: os.path.join(root_path, e), sorted(os.listdir(root_path))))
         paths = list(filter(lambda e: is_supported_album(e), entries))
 
+        pending = []
         for album_path in paths:
             album_name = os.path.basename(album_path)
             if not album_name.startswith("."):  # skip dotfiles
-                self.process_album_path(album_path, album_name, output_albums_photos_path, external_root, yaml_config)
+                self.process_album_path(
+                    album_path, album_name, output_albums_photos_path, external_root, yaml_config, pending
+                )
+        self.finish_albums(pending, yaml_config)
 
-    def process_album_path(self, album_dir, album_name, output_albums_photos_path, external_root, yaml_config):
+    def process_album_path(
+        self, album_dir, album_name, output_albums_photos_path, external_root, yaml_config, pending=None
+    ):
+        """Collect the photos of an album and its sub-albums as (album, jobs) entries in pending.
+
+        Without pending, the album and its sub-albums are processed right away.
+        """
+        standalone = pending is None
+        if standalone:
+            pending = []
+
+        # A symlink to a folder being walked, or to one above it, would recurse forever or climb out of the
+        # input folder. Other links, including a second path to the same folder, are ordinary albums.
+        real_dir = os.path.realpath(album_dir)
+        if any(_is_same_or_above(real_dir, open_dir) for open_dir in self.open_dirs):
+            print(
+                f"[yellow]Skipping [magenta]{album_dir}[/magenta]: "
+                "links back to the input folder, a parent album or a folder above them[/yellow]"
+            )
+            return
+        self.open_dirs.add(real_dir)
 
         unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
         print(
@@ -811,7 +857,7 @@ class Albums:
         album_name_folder = os.path.basename(unique_album_slug)
         album_folder = os.path.join(output_albums_photos_path, album_name_folder)
         # TODO externalize this?
-        external_path = os.path.join(external_root, album_name_folder)
+        external_path = posixpath.join(external_root, album_name_folder)
         os.makedirs(album_folder, exist_ok=True)
 
         entries = list(map(lambda e: os.path.join(album_dir, e), sorted(os.listdir(album_dir))))
@@ -835,30 +881,9 @@ class Albums:
             jobs.append((external_path, photo_file, filename, unique_slug, album_folder))
 
         print(f"Found [cyan]{len(jobs)}[/cyan] photos to process")
-        results = []
-        if len(jobs) > 0:
-            with Pool(
-                processes=Config.instance().parallel_tasks,
-                initializer=_init_worker,
-                initargs=[yaml_config],
-            ) as P:
-                results = P.map(_process_photo, jobs)
-        else:
+        if len(jobs) == 0:
             print("[yellow]No photos found in this album[/yellow]")
-
-        people = People.instance()
-        print("Detecting Faces...")
-        for _, photo_obj, face_jobs in results:
-            for original_photo, largest_src, output_path, face_external_path in face_jobs:
-                people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
-
-        for _, photo_obj, _ in results:
-            if photo_obj is not None:
-                album_obj.add_photo(photo_obj)
-
-        if len(album_obj.photos) > 0:
-            album_obj.src = pick_album_thumbnail(album_obj.photos)  # TODO internalize
-            self.add_album(album_obj)
+        pending.append((album_obj, jobs))
 
         # Recursively process sub-dirs
         if Config.instance().recursive_albums:
@@ -869,8 +894,48 @@ class Albums:
                 sub_album_name = sub_album_name.replace("{parent_album}", album_name)
                 sub_album_name = sub_album_name.replace("{album}", os.path.basename(sub_album_dir))
                 self.process_album_path(
-                    sub_album_dir, sub_album_name, output_albums_photos_path, external_root, yaml_config
+                    sub_album_dir, sub_album_name, output_albums_photos_path, external_root, yaml_config, pending
                 )
+
+        self.open_dirs.discard(real_dir)
+
+        if standalone:
+            self.finish_albums(pending, yaml_config)
+
+    def finish_albums(self, pending, yaml_config):
+        """Process the photos of every pending album in one worker pool, then add the albums in the order found.
+
+        Starting a pool costs about a second (each worker imports fussel), so one pool per album made
+        galleries with many small albums slow.
+        """
+        jobs = [job for _, album_jobs in pending for job in album_jobs]
+        results = []
+        if len(jobs) > 0:
+            with Pool(
+                processes=min(Config.instance().parallel_tasks, len(jobs)),
+                initializer=_init_worker,
+                initargs=[yaml_config],
+            ) as P:
+                results = P.map(_process_photo, jobs)
+
+        people = People.instance()
+        start = 0
+        for album_obj, album_jobs in pending:
+            album_results = results[start : start + len(album_jobs)]
+            start += len(album_jobs)
+
+            print(f"Detecting Faces in [green]{album_obj.name}[/green]...")
+            for _, photo_obj, face_jobs in album_results:
+                for original_photo, largest_src, output_path, face_external_path in face_jobs:
+                    people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
+
+            for _, photo_obj, _ in album_results:
+                if photo_obj is not None:
+                    album_obj.add_photo(photo_obj)
+
+            if len(album_obj.photos) > 0:
+                album_obj.src = pick_album_thumbnail(album_obj.photos)  # TODO internalize
+                self.add_album(album_obj)
 
 
 class Album:
@@ -973,7 +1038,8 @@ class SiteGenerator:
         site_root = Config.instance().output_path
         output_photos_path = os.path.join(site_root, "static", "_gallery")
         output_data_path = os.path.join(output_photos_path, "data")
-        external_root = os.path.normpath(os.path.join(Config.instance().http_root, "static", "_gallery", "albums"))
+        # URLs, not file paths: posixpath keeps "/" on every OS, and no normpath, which turns "https://" into "https:/"
+        external_root = posixpath.join(Config.instance().http_root, "static", "_gallery", "albums")
 
         # Paths
         output_albums_data_file = os.path.join(output_data_path, "albums.json")
