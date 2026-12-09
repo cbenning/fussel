@@ -614,10 +614,11 @@ class Photo:
             )
 
         keep_gps = Config.instance().exif_gps
-        has_original = True
+        # With downloads off no original is published. Copies from earlier runs are removed after the run.
+        has_original = Config.instance().allow_download
         # Only copy if overwrite explicitly asked for or if doesn't exist. Without GPS, an earlier copy is
         # also cleaned, and replaced if that is not possible.
-        if (
+        if has_original and (
             Config.instance().overwrite
             or not os.path.exists(new_original_photo)
             or not (keep_gps or scrub_file(new_original_photo))
@@ -652,7 +653,6 @@ class Photo:
         sizes = Config.instance().photo_sizes
         largest_src = None
         generated = set()  # files written in this run
-        largest_generated = False
         smallest_src = None
 
         srcSet = {}
@@ -682,17 +682,19 @@ class Photo:
                 if not keep_gps and not scrub_file(new_sub_photo):
                     os.remove(new_sub_photo)
                     raise PhotoProcessingFailure(message="cannot remove metadata from the resized copy")
+                # Watermark every size as soon as it is written. A rerun skips files that exist, so a copy
+                # that could not be watermarked must not stay behind.
+                if Config.instance().watermark_enabled:
+                    try:
+                        with Image.open(Config.instance().watermark_path) as watermark_im:
+                            apply_watermark(new_sub_photo, watermark_im, Config.instance().watermark_ratio)
+                    except Exception as e:
+                        os.remove(new_sub_photo)
+                        raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
                 generated.add(new_sub_photo)
-            largest_generated = new_sub_photo in generated
             srcSet[str(size) + "w"] = ["%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))]
 
         print(msg)
-
-        # Watermark only a freshly generated image, so reruns never watermark twice
-        if Config.instance().watermark_enabled and largest_generated:
-            with Image.open(Config.instance().watermark_path) as watermark_im:
-                print(" ------> Adding watermark")
-                apply_watermark(largest_src, watermark_im, Config.instance().watermark_ratio)
 
         # Construct original photo path for downloads
         original_src = None
@@ -1047,7 +1049,9 @@ class SiteGenerator:
         output_albums_photos_path = os.path.join(output_photos_path, "albums")
 
         keep_gps = Config.instance().exif_gps
-        if not keep_gps:
+        # Originals that must not stay published: any without GPS checks, or all of them with downloads off
+        remove_old_originals = not keep_gps or not Config.instance().allow_download
+        if remove_old_originals:
             check_gallery_is_separate(Config.instance().input_photos_dir, site_root)
 
         # Cleanup and prep of deploy space
@@ -1066,7 +1070,7 @@ class SiteGenerator:
             Config.instance().input_photos_dir, output_albums_photos_path, external_root, self.yaml_config
         )
 
-        if not keep_gps:
+        if remove_old_originals:
             remove_unpublished_originals(
                 output_albums_photos_path,
                 Albums.instance().original_files(output_albums_photos_path) | People.instance().thumbnail_files,
