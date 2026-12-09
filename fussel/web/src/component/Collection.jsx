@@ -1465,7 +1465,6 @@ class Collection extends Component {
           <div className="modal-photo-area">
           <Swiper
             slidesPerView={1}
-            preloadImages={false}
             onSlideChange={this.handleSlideChange}
             onSwiper={(swiper) => { 
               this.swiperRef = swiper;
@@ -1514,7 +1513,7 @@ class Collection extends Component {
             }}
             allowTouchMove={this.state.zoomLevel === 1.0}
             simulateTouch={this.state.zoomLevel === 1.0}
-            pagination={{ clickable: true, }}
+            pagination={{ type: 'fraction' }}
             hashNavigation={{
               watchState: true,
             }}
@@ -1522,7 +1521,10 @@ class Collection extends Component {
             className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
           >
             {
-              displayPhotos.map(x => {
+              displayPhotos.map((x, i) => {
+                // Only the current photo and its neighbours get an <img>, so opening
+                // one photo does not download the whole collection at full size.
+                const nearCurrent = Math.abs(i - this.state.currentPhotoIndex) <= 1;
                 const collectionType = this.props.params.collectionType || 'photos';
                 const collection = this.props.params.collection;
                 
@@ -1549,9 +1551,10 @@ class Collection extends Component {
                     onMouseDown={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? this.handlePointerDown : undefined}
                     style={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? { cursor: 'grab' } : undefined}
                   >
-                    <img 
+                    {nearCurrent && <img 
                       title={x.name} 
                       src={x.src}
+                      loading="lazy"
                       className={`swiper-image ${this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? 'zoomed' : ''}`}
                       data-slug={x.slug}
                       draggable={allowDownload && this.state.zoomLevel === 1.0}
@@ -1601,7 +1604,7 @@ class Collection extends Component {
                           }
                         }
                       }}
-                    />
+                    />}
                     {this.state.showFaceTags && this.state.zoomLevel === 1.0 && x.faces && x.faces.length > 0 && x.slug === (displayPhotos[this.state.currentPhotoIndex]?.slug) && this.imageRef && this.slideContentRef && 
                      this.imageRef.complete && this.imageRef.naturalWidth > 0 && this.imageRef.naturalHeight > 0 && (
                       <FaceTagOverlay 
