@@ -2,6 +2,10 @@
 Generation runs one worker pool for the whole gallery and opens each input photo as few times as it simply can.
 """
 
+import os
+import struct
+import zlib
+
 import pytest
 import yaml
 from PIL import Image
@@ -9,7 +13,7 @@ from PIL import Image
 from fussel.fussel import YamlConfig
 from fussel.generator import generate
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums, People, Photo
+from fussel.generator.generate import Albums, People, Photo, PhotoProcessingFailure
 from tests.test_face_detection_parallel import XMP
 
 
@@ -88,3 +92,21 @@ def test_input_photo_is_opened_twice(tmp_path, mocker):
 
     # Once to read metadata and verify, once to decode (verify needs a fresh open afterwards)
     assert [call.args[0] for call in opened.call_args_list].count(str(photo)) == 2
+
+
+def test_png_with_a_damaged_chunk_after_the_image_data_is_skipped_and_nothing_is_published(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    photo = tmp_path / "img.png"
+    Image.new("RGB", (60, 48), "red").save(photo)
+    data = photo.read_bytes()
+    # A zTXt chunk with an unknown compression method (9), just before IEND
+    body = b"Comment\x00\x09junk"
+    chunk = struct.pack(">I", len(body)) + b"zTXt" + body + struct.pack(">I", zlib.crc32(b"zTXt" + body))
+    photo.write_bytes(data[:-12] + chunk + data[-12:])
+    write_config(tmp_path, tmp_path, out)
+
+    with pytest.raises(PhotoProcessingFailure):
+        Photo.process_photo("/ext", str(photo), "img.png", "img", str(out), [])
+
+    assert os.listdir(out) == []

@@ -590,10 +590,11 @@ class Photo:
                 im.verify()
             # Unfortunately verify only catches a few defective images, this transpose catches more. Verify requires subsequent reopen according to Pillow docs.
             with Image.open(photo) as im2:
-                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is open
+                im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is
+                # open. After the transpose, so that a failure to decode is not hidden by reading the metadata.
                 date_str = cls._extract_date(photo, im2)
                 exif_data = cls._extract_exif(photo, im2)
-                im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         except Exception as e:
             raise PhotoProcessingFailure(message="Image Verification: " + str(e))
 
