@@ -239,21 +239,17 @@ class TestPhoto:
         mock_watermark_img.size = (100, 50)
 
         # Image.open is called for:
-        # Capture date extraction (1x original photo): EXIF, then XMP
-        # EXIF metadata extraction (1x original photo): _extract_exif
-        # Verification (2x original photo): verify, transpose
+        # Verification (2x original photo): verify, then transpose (capture date and EXIF are read here too)
         # Processing (1x new_original_photo): get size
         # Thumbnails (4x new_original_photo): 500x500, 800x800, 1024x1024, 1600x1600
         # Watermark (1x watermark_path)
-        # Total: 10 calls
+        # Total: 8 calls
         def cm(img):
             return MagicMock(__enter__=Mock(return_value=img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            cm(mock_img),  # capture date (EXIF, then XMP)
-            cm(mock_img),  # _extract_exif
             cm(mock_img),  # verify
-            cm(mock_img),  # transpose
+            cm(mock_img),  # capture date, EXIF and transpose
             cm(mock_img),  # get size
             cm(mock_img),  # thumbnail 500x500
             cm(mock_img),  # thumbnail 800x800
@@ -333,10 +329,8 @@ class TestPhoto:
             return MagicMock(__enter__=Mock(return_value=img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            cm(mock_img),  # capture date (EXIF, then XMP)
-            cm(mock_img),  # _extract_exif
             cm(mock_img),  # verify
-            cm(mock_img),  # transpose
+            cm(mock_img),  # capture date, EXIF and transpose
             cm(mock_img),  # get size from new_original_photo
             cm(mock_img),  # thumbnail 500x500
             cm(mock_watermark_img),  # watermark
@@ -452,13 +446,11 @@ class TestPhotoUnidentifiedImageError:
 
         good_cm = MagicMock(__enter__=Mock(return_value=mock_img), __exit__=Mock())
 
-        # First call is the capture date, then _extract_exif, then verify, then
-        # transpose, then the copy open raises UnidentifiedImageError.
+        # First call is verify, then capture date, EXIF and transpose, then the
+        # copy open raises UnidentifiedImageError.
         mock_image.open.side_effect = [
-            good_cm,  # capture date (EXIF, then XMP)
-            good_cm,  # _extract_exif
             good_cm,  # verify
-            good_cm,  # transpose
+            good_cm,  # capture date, EXIF and transpose
             bad_cm,  # open new_original_photo -> UnidentifiedImageError
         ]
         mock_exists.return_value = True  # file exists at cleanup time
@@ -504,12 +496,8 @@ class TestPhotoUnidentifiedImageError:
         good_cm = MagicMock(__enter__=Mock(return_value=mock_img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            good_cm,
-            good_cm,
-            good_cm,  # EXIF date methods
-            good_cm,  # _extract_exif
-            good_cm,
-            good_cm,  # verify + transpose
+            good_cm,  # verify
+            good_cm,  # capture date, EXIF and transpose
             bad_cm,  # open copy -> UnidentifiedImageError
         ]
         mock_exists.return_value = False  # file was never written
