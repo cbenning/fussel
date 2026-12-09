@@ -28,6 +28,14 @@ gallery:
   # Default: True
   allow_download: True
 
+  exif:
+    # Publish each photo's GPS location. When False, the location is left out of the
+    # info panel, and originals offered for download are rebuilt with only the picture,
+    # colour profile and basic camera tags (XMP, IPTC, comments and maker notes are
+    # removed). Originals that cannot be rebuilt are not offered for download.
+    # Default: False
+    gps: False
+
   albums:
     # Enable/disable albums view
     # Setting to False hides the Albums navigation button

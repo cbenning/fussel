@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from multiprocessing import Pool
 from threading import RLock
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from bs4 import BeautifulSoup
 from PIL import Image, ImageFile, ImageOps, UnidentifiedImageError
@@ -17,6 +17,8 @@ from rich import print
 
 from .config import Config
 from .people_manifest import write_people_manifest
+from .privacy import copy_without_location, scrub_file
+from .sweep import check_gallery_is_separate, remove_unpublished_originals, scrub_gallery
 from .util import (
     apply_watermark,
     calculate_face_crop_dimensions,
@@ -193,6 +195,7 @@ class People:
         self.people_lock = RLock()
         self.slugs = set()
         self.slugs_lock = RLock()
+        self.thumbnail_files: set = set()  # face thumbnails written in this run
 
     def json_dump_obj(self):
         r = {}
@@ -240,6 +243,7 @@ class People:
                     box = calculate_face_crop_dimensions(im.size, face_size, face_position)
                     im_cropped = im.crop(box)
                     im_cropped.save(new_face_photo)
+                    self.thumbnail_files.add(new_face_photo)
                     person.src = "%s/%s" % (external_path, os.path.basename(new_face_photo))
 
         return faces
@@ -321,7 +325,7 @@ class Photo:
         self.exif = {}
 
     def json_dump_obj(self):
-        # No originalSrc when there is no original to download (gallery.allow_download: False)
+        # No originalSrc when there is no original to download
         return {k: v for k, v in self.__dict__.items() if not (k == "originalSrc" and v is None)}
 
     @classmethod
@@ -601,17 +605,30 @@ class Photo:
                 message=f"{actual_format} image found but file has a {extension} extension, rename it to match"
             )
 
-        allow_download = Config.instance().allow_download
-        if not allow_download:
-            # Publish no original, and remove one left by an earlier run
-            if os.path.exists(new_original_photo):
-                os.remove(new_original_photo)
-        # Only copy if overwrite explicitly asked for or if doesn't exist
-        elif Config.instance().overwrite or not os.path.exists(new_original_photo):
+        keep_gps = Config.instance().exif_gps
+        # With downloads off no original is published. Copies from earlier runs are removed after the run.
+        has_original = Config.instance().allow_download
+        # Only copy if overwrite explicitly asked for or if doesn't exist. Without GPS, an earlier copy is
+        # also cleaned, and replaced if that is not possible.
+        if has_original and (
+            Config.instance().overwrite
+            or not os.path.exists(new_original_photo)
+            or not (keep_gps or scrub_file(new_original_photo))
+        ):
             print(f" ----> Copying to [magenta]{new_original_photo}[/magenta]")
-            shutil.copyfile(photo, new_original_photo)
-        # Without a published original, resize straight from the input photo
-        resize_from = new_original_photo if allow_download else photo
+            if keep_gps:
+                shutil.copyfile(photo, new_original_photo)
+            elif not copy_without_location(photo, new_original_photo):
+                has_original = False
+                print(
+                    f"[yellow]Publishing without a downloadable original:[/yellow] [magenta]{photo}[/magenta] "
+                    "cannot be shown to be free of location data"
+                )
+
+        # Resize from the copy. Read the input itself when there is no copy, and when rotating by EXIF
+        # settings, which can come from metadata that the cleaned copy no longer has.
+        use_copy = has_original and (keep_gps or not Config.instance().exif_transpose)
+        resize_from = new_original_photo if use_copy else photo
 
         try:
             with Image.open(resize_from) as im:
@@ -651,23 +668,28 @@ class Photo:
                         im = ImageOps.exif_transpose(im)
                     im.thumbnail(new_size)
                     im.save(new_sub_photo)
+                # Pillow carries some metadata over to the resized copy
+                if not keep_gps and not scrub_file(new_sub_photo):
+                    os.remove(new_sub_photo)
+                    raise PhotoProcessingFailure(message="cannot remove metadata from the resized copy")
+                # Watermark every size as soon as it is written. A rerun skips files that exist, so a copy
+                # that could not be watermarked must not stay behind.
+                if Config.instance().watermark_enabled:
+                    try:
+                        with Image.open(Config.instance().watermark_path) as watermark_im:
+                            apply_watermark(new_sub_photo, watermark_im, Config.instance().watermark_ratio)
+                    except Exception as e:
+                        os.remove(new_sub_photo)
+                        raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
                 generated.add(new_sub_photo)
             srcSet[str(size) + "w"] = ["%s/%s" % (quote(external_path), quote(os.path.basename(new_sub_photo)))]
 
         print(msg)
 
-        # Watermark every size, but only files generated in this run, so reruns never watermark twice
-        if Config.instance().watermark_enabled and generated:
-            with Image.open(Config.instance().watermark_path) as watermark_im:
-                print(" ------> Adding watermark")
-                for sub_photo in sorted(generated):
-                    apply_watermark(sub_photo, watermark_im, Config.instance().watermark_ratio)
-
         # Construct original photo path for downloads
         original_src = None
-        if allow_download:
-            original_filename = "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
-            original_src = "%s/%s" % (quote(external_path), quote(original_filename))
+        if has_original:
+            original_src = "%s/%s" % (quote(external_path), quote(os.path.basename(new_original_photo)))
 
         photo_obj = Photo(
             filename,
@@ -680,6 +702,8 @@ class Photo:
             original_src,
             date_str,
         )
+        if not Config.instance().exif_gps:
+            exif_data.pop("gps", None)
         photo_obj.exif = exif_data
 
         # Faces
@@ -752,6 +776,15 @@ class Albums:
 
     def add_album(self, album):
         self.albums[album.slug] = album
+
+    def original_files(self, output_albums_photos_path):
+        """The files of every original offered for download."""
+        return {
+            os.path.join(output_albums_photos_path, slug, unquote(photo.originalSrc.rsplit("/", 1)[-1]))
+            for slug, album in self.albums.items()
+            for photo in album.photos
+            if photo.originalSrc
+        }
 
     def __getitem__(self, item):
         return list(self.albums.values())[item]
@@ -949,6 +982,12 @@ class SiteGenerator:
         output_photos_data_file = os.path.join(output_data_path, "photos.json")
         output_albums_photos_path = os.path.join(output_photos_path, "albums")
 
+        keep_gps = Config.instance().exif_gps
+        # Originals that must not stay published: any without GPS checks, or all of them with downloads off
+        remove_old_originals = not keep_gps or not Config.instance().allow_download
+        if remove_old_originals:
+            check_gallery_is_separate(Config.instance().input_photos_dir, site_root)
+
         # Cleanup and prep of deploy space
         if Config.instance().overwrite:
             shutil.rmtree(output_photos_path, ignore_errors=True)
@@ -957,9 +996,19 @@ class SiteGenerator:
         shutil.rmtree(output_data_path, ignore_errors=True)
         os.makedirs(output_data_path, exist_ok=True)
 
+        # Before anything else, so that nothing from an earlier run keeps a location, even if this run stops early
+        if not keep_gps:
+            scrub_gallery(output_albums_photos_path)
+
         Albums.instance().process_path(
             Config.instance().input_photos_dir, output_albums_photos_path, external_root, self.yaml_config
         )
+
+        if remove_old_originals:
+            remove_unpublished_originals(
+                output_albums_photos_path,
+                Albums.instance().original_files(output_albums_photos_path) | People.instance().thumbnail_files,
+            )
 
         write_json(output_albums_data_file, Albums.instance())
         write_json(output_people_data_file, People.instance())

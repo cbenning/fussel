@@ -226,9 +226,15 @@ gallery:
   parallel_tasks: 4                  # Parallel processing workers
   exif_transpose: False              # Use EXIF rotation data
   allow_download: True               # Allow downloading original photos
+  exif:
+    gps: False                       # Publish GPS location (info panel and downloaded originals)
 ```
 
-With `allow_download: False`, original files are not copied into the site at all, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. This keeps your full-resolution originals private, but it does not stop visitors from saving the resized images they are shown (up to the largest `photo_sizes` entry, 1600px wide by default), for example with the browser's developer tools or a screenshot.
+With `allow_download: False`, original files are not copied into the site, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. Visitors can still save the resized images they are shown, for example with the browser's developer tools or a screenshot. Resized images are limited by width only (`photo_sizes`, 1600px wide by default), so a photo narrower than that, such as a tall portrait, is shown at its full resolution.
+
+GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and does not search files for GPS fields. Instead it rebuilds every published image from a list of what may stay: the picture itself (never re-encoded in originals), the colour profile, animation settings, and the basic camera, lens, exposure, date, orientation, artist and copyright EXIF tags. Everything else is removed from the originals offered for download, whether or not they have a location: XMP (including ratings, keywords, captions and face tags), IPTC, comments, maker notes, embedded thumbnails, extra pictures in multi-picture JPEGs (stereo pairs, HDR gain maps) and videos appended to motion photos. Face tags and dates in the gallery are still read from your input files.
+
+If a file cannot be rebuilt with certainty (damaged files, animated AVIF, AVIF with unfamiliar parts, and formats other than JPEG, PNG, GIF, WebP and AVIF), the photo still appears in the gallery from its resized copies, but without a download button. Each such photo is named in the output. Location that is visible in the picture, or typed into the file name or the artist or copyright tags, is not removed.
 
 ### Album Settings
 
@@ -293,6 +299,7 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
+- `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
 - `SITE_TITLE` - Gallery title (default: "Fussel Gallery")
@@ -314,6 +321,7 @@ docker run \
   -e OVERWRITE="False" \
   -e EXIF_TRANSPOSE="False" \
   -e ALLOW_DOWNLOAD="True" \
+  -e EXIF_GPS="False" \
   -e RECURSIVE="True" \
   -e RECURSIVE_NAME_PATTERN="{parent_album} > {album}" \
   -e FACE_TAG_ENABLE="True" \
@@ -421,6 +429,12 @@ fussel/
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
+
+## ⬆️ Upgrading: GPS location is now off by default
+
+Earlier versions published each photo's GPS location in the info panel and in the original files offered for download. Fussel now leaves it out unless you set `gallery.exif.gps: True` (Docker: `EXIF_GPS=True`). You do not need `overwrite: True`: the next run first cleans every image already in `<output>/static/_gallery/albums` (deleting any it cannot clean, which is then generated again), and afterwards deletes originals that it did not publish, such as those of removed or broken photos and removed albums. Copies of your gallery already uploaded elsewhere keep the location until you upload the new output and delete the files that are gone; an upload that only adds files is not enough. Because every output file is read on each run, runs on large galleries take longer.
+
+The run stops with an error if the input folder lies inside `<output>/static/_gallery`, or if a link leads from there into the input folder.
 
 ## ⬆️ Upgrading a clone from Yarn to npm
 

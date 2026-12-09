@@ -3,9 +3,13 @@ gallery.allow_download: False publishes no originals, and the watermark covers e
 """
 
 import json
+import shutil
 
+import pytest
+import yaml
 from PIL import Image
 
+from fussel.fussel import YamlConfig
 from fussel.generator import generate
 from fussel.generator.generate import SimpleEncoder
 from tests.test_format_support import SIZE, init_config, process, reset_singletons, resized_files, save_image  # noqa: F401
@@ -46,17 +50,6 @@ class TestAllowDownload:
         assert len(resized_files(out)) == 1
         assert (photo.width, photo.height) == SIZE
 
-    def test_original_from_an_earlier_run_is_deleted(self, tmp_path):
-        source = save_image(tmp_path / "img.jpg")
-        init_config(**{"gallery.allow_download": True})
-        _, out = process(tmp_path, source)
-        assert (out / "original_img.jpg").exists()
-
-        init_config(**{"gallery.allow_download": False})
-        process(tmp_path, source)
-
-        assert not (out / "original_img.jpg").exists()
-
     def test_original_is_published_when_downloads_are_on(self, tmp_path):
         init_config(**{"gallery.allow_download": True})
 
@@ -95,3 +88,60 @@ class TestWatermarkEverySize:
             "100x80_img.jpg",
             "50x40_img.jpg",
         ]
+
+
+def build(tmp_path, gps=False, **gallery):
+    """Run a real generate() over <tmp_path>/in into <tmp_path>/out, as a new fussel process would."""
+    for cls in (generate.Config, generate.Albums, generate.People, generate.Photos, generate.Site):
+        cls._instance = None
+    config = tmp_path / "config.yml"
+    settings = {
+        "input_path": str(tmp_path / "in"),
+        "output_path": str(tmp_path / "out"),
+        "parallel_tasks": 1,
+        "people": {"enable": False},
+        "watermark": {"enable": False},
+        "exif": {"gps": gps},
+        **gallery,
+    }
+    config.write_text(yaml.safe_dump({"gallery": settings}))
+    generate.SiteGenerator(YamlConfig(str(config))).generate()
+    return tmp_path / "out" / "static" / "_gallery" / "albums"
+
+
+class TestOriginalsFromEarlierRuns:
+    @pytest.mark.parametrize("gps", [False, True])
+    def test_switching_downloads_off_removes_every_old_original(self, tmp_path, gps):
+        (tmp_path / "in" / "alb").mkdir(parents=True)
+        (tmp_path / "in" / "gone").mkdir()
+        for path in ("alb/keep.jpg", "alb/removed.jpg", "alb/broken.jpg", "gone/x.jpg"):
+            save_image(tmp_path / "in" / path)
+        albums = build(tmp_path, gps=gps, allow_download=True)
+        assert len(list(albums.rglob("original_*"))) == 4
+
+        # Later: one photo and one album are deleted, one photo becomes unreadable, and downloads are turned off
+        (tmp_path / "in" / "alb" / "removed.jpg").unlink()
+        shutil.rmtree(tmp_path / "in" / "gone")
+        (tmp_path / "in" / "alb" / "broken.jpg").write_bytes(b"not an image")
+        albums = build(tmp_path, gps=gps, allow_download=False)
+
+        assert list(albums.rglob("original_*")) == []
+        assert list((albums / "alb").glob("*keep-jpg.jpg"))
+
+
+class TestWatermarkFailure:
+    def test_a_copy_that_cannot_be_watermarked_is_not_left_for_the_next_run(self, tmp_path):
+        (tmp_path / "in" / "alb").mkdir(parents=True)
+        save_image(tmp_path / "in" / "alb" / "img.jpg")
+        unreadable = tmp_path / "wm.svg"
+        unreadable.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+        watermark = {"enable": True, "path": str(unreadable), "size_ratio": 0.5}
+
+        albums = build(tmp_path, watermark=watermark)
+        assert [p.name for p in (albums / "alb").iterdir() if not p.name.startswith("original_")] == []
+
+        # Fixing the watermark path watermarks every size on the next run, without overwrite
+        Image.new("RGBA", (20, 20), (0, 255, 0, 255)).save(tmp_path / "wm.png")
+        albums = build(tmp_path, watermark={**watermark, "path": str(tmp_path / "wm.png")})
+        resized = [p for p in (albums / "alb").iterdir() if not p.name.startswith("original_")]
+        assert resized and all(is_watermarked(p) for p in resized)
