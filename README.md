@@ -62,6 +62,8 @@ To update, run `uv tool upgrade fussel` (`uvx` fetches the latest version each t
 
 Relative paths in the config (such as `gallery.output_path`) resolve from the directory you run `fussel` in. Without `--config` it reads `./config.yml`.
 
+`gallery.output_path` must not be `gallery.input_path` or a folder inside it. Fussel stops with an error, because the generated site would be imported as albums on the next run.
+
 ### Option 2: Using Docker (No Python Required)
 
 Docker runs Fussel without installing anything else locally.

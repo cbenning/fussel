@@ -758,6 +758,27 @@ def _process_photo(t):
         return (photo_file, None, [])
 
 
+def check_output_outside_input(input_dir, output_dir):
+    """Stop if the output folder is the input folder or inside it.
+
+    The generated site would sit among the albums and be imported as albums on the next run.
+    """
+    real_input, real_output = os.path.realpath(input_dir), os.path.realpath(output_dir)
+    inside = real_output == real_input or real_output.startswith(real_input + os.sep)
+    if not inside and os.path.isdir(output_dir):
+        # One folder can have unrelated paths: Docker mounts /input and /output separately, even when
+        # the output folder is inside the input folder on the host. So look for it by identity as well.
+        output_id = os.stat(output_dir)
+        inside = any(os.path.samestat(os.stat(folder), output_id) for folder, _, _ in os.walk(real_input))
+    if inside:
+        print(
+            f"[red]gallery.output_path must not be gallery.input_path or inside it:[/red] "
+            f"[magenta]{output_dir}[/magenta]\n"
+            "Use a separate folder for the site, for example a 'site' folder next to your photos."
+        )
+        raise SystemExit(1)
+
+
 def _is_same_or_above(folder, other):
     """True if folder is other, or one of the folders that contain it. Both must be real paths."""
     try:
@@ -1033,6 +1054,8 @@ class SiteGenerator:
                 "Set gallery.watermark.path to an existing image, or set gallery.watermark.enable to False."
             )
             raise SystemExit(1)
+
+        check_output_outside_input(Config.instance().input_photos_dir, Config.instance().output_path)
 
         print(f"[bold]Generating site from [magenta]{Config.instance().input_photos_dir}[magenta][/bold]")
         site_root = Config.instance().output_path
