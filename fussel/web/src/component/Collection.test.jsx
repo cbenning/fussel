@@ -250,3 +250,31 @@ describe('Collection', () => {
     // Note: This test depends on the actual data structure
   });
 });
+
+describe('Collection viewer drag start', () => {
+  it('starts a drag when pressing beside the zoomed image', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errors = [];
+    const onError = (e) => { errors.push(e.error); e.preventDefault(); };
+    window.addEventListener('error', onError);
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    const img = document.querySelector('.swiper-image[data-slug="beach-photo"]');
+    fireEvent.doubleClick(img);
+    expect(img).toHaveClass('zoomed');
+
+    // The press lands on the slide content around the image, which goes
+    // through React's onPointerDown rather than the image's native listener.
+    fireEvent.pointerDown(img.parentElement, { clientX: 5, clientY: 5 });
+
+    window.removeEventListener('error', onError);
+    vi.restoreAllMocks();
+    expect(errors).toEqual([]);
+    // While dragging, the image transform is applied without a transition.
+    expect(img.style.transition).toBe('none');
+  });
+});
