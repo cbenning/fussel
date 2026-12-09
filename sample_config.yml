@@ -21,8 +21,10 @@ gallery:
   exif_transpose: False
 
   # Allow users to download original quality photos from the photo modal
-  # When set to False, prevents right-click save and drag-to-save, but determined
-  # users can still access images through browser dev tools or view source.
+  # When set to False, originals are not copied into the site at all (copies left by
+  # an earlier run are deleted), the download button is hidden, and right-click save
+  # and drag-to-save are blocked. Visitors can still save the resized images they are
+  # shown (up to the largest photo_sizes entry), e.g. with browser dev tools.
   # Default: True
   allow_download: True
 
@@ -82,7 +84,9 @@ gallery:
     enable: True
 
   watermark:
-    # Enable placement of watermark in bottom right corner of photos.
+    # Enable placement of watermark in bottom right corner of every resized photo
+    # (thumbnails and display sizes). Original downloads are never watermarked.
+    # A watermark marks photos as yours; it does not stop copying and can be cropped out.
     # Default: True
     enable: True
 

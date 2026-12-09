@@ -62,6 +62,8 @@ To update, run `uv tool upgrade fussel` (`uvx` fetches the latest version each t
 
 Relative paths in the config (such as `gallery.output_path`) resolve from the directory you run `fussel` in. Without `--config` it reads `./config.yml`.
 
+`gallery.output_path` must not be `gallery.input_path` or a folder inside it. Fussel stops with an error, because the generated site would be imported as albums on the next run.
+
 ### Option 2: Using Docker (No Python Required)
 
 Docker runs Fussel without installing anything else locally.
@@ -198,7 +200,7 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | Feature | JPEG | PNG | GIF | AVIF | WebP |
 |---------|------|-----|-----|------|------|
 | Thumbnails and resized sizes | Yes | Yes | Partial (first frame only) | Yes | Partial (first frame only if animated) |
-| Original download | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
+| Original download (if `allow_download`) | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
 | Face tags (XMP) and People galleries | Yes | Yes (if XMP embedded) | No (skipped) | Yes (if XMP embedded) | Yes (if XMP embedded) |
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
@@ -231,6 +233,8 @@ gallery:
 ```
 
 Settings that are on or off accept `true` or `false` (also `yes`, `no`, `on`, `off`, in any case). Numbers such as `1` and `0` are an error. A section that is written as a value, for example `people: false`, is also an error: write `people:` with `enable: false` under it.
+
+With `allow_download: False`, original files are not copied into the site, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. Visitors can still save the resized images they are shown, for example with the browser's developer tools or a screenshot. Resized images are limited by width only (`photo_sizes`, 1600px wide by default), so a photo narrower than that, such as a tall portrait, is shown at its full resolution.
 
 GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and does not search files for GPS fields. Instead it rebuilds every published image from a list of what may stay: the picture itself (never re-encoded in originals), the colour profile, animation settings, and the basic camera, lens, exposure, date, orientation, artist and copyright EXIF tags. Everything else is removed from the originals offered for download, whether or not they have a location: XMP (including ratings, keywords, captions and face tags), IPTC, comments, maker notes, embedded thumbnails, extra pictures in multi-picture JPEGs (stereo pairs, HDR gain maps) and videos appended to motion photos. Face tags and dates in the gallery are still read from your input files.
 
@@ -274,6 +278,8 @@ gallery:
     path: "web/src/images/fussel-watermark.png"  # Watermark image
     size_ratio: 0.3                  # Watermark size (0.0-1.0)
 ```
+
+The watermark is drawn on every resized copy: the thumbnails and every display size. Original downloads (`allow_download: True`) are never watermarked. A watermark marks the photos as yours. It does not stop anyone copying them, and it can be cropped or edited out. Changing watermark settings only affects newly generated images, so run once with `overwrite: True` to apply them to an existing gallery.
 
 ### Site Settings
 
@@ -361,7 +367,7 @@ When people detection is enabled, Fussel also writes `people.json` at the root o
       "slug": "jane-doe",
       "url": "#/collections/people/jane-doe",
       "count": 12,
-      "thumb": "static/_gallery/albums/trip/jane-doe_beach.jpg",
+      "thumb": "static/_gallery/albums/trip/face_jane-doe_beach-jpg.jpg",
       "photos": [
         {
           "name": "beach.jpg",

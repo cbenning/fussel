@@ -489,7 +489,7 @@ def snapshot(folder, skip):
 
 
 @pytest.mark.parametrize("where", ["site", "alb/site"])
-def test_input_photos_are_untouched_when_the_output_is_inside_the_input(tmp_path, where):
+def test_an_output_inside_the_input_is_refused_and_the_input_is_untouched(tmp_path, where):
     root = tmp_path / "in"
     (root / "alb").mkdir(parents=True)
     picture().save(root / "alb" / "original_a.jpg", exif=gps_exif())
@@ -497,10 +497,11 @@ def test_input_photos_are_untouched_when_the_output_is_inside_the_input(tmp_path
     out = root / where
     before = snapshot(root, out)
 
-    for _ in range(2):
+    with pytest.raises(SystemExit):
         run(tmp_path, output_dir=out)
 
     assert snapshot(root, out) == before
+    assert not out.exists()
 
 
 @pytest.mark.parametrize("link", ["static", "static/_gallery", "static/_gallery/albums"])

@@ -89,16 +89,17 @@ def web_dist_dir():
 def main(argv=None):
     args = parse_args(argv)
 
-    cfg = YamlConfig(args.config)
-
-    generator = SiteGenerator(cfg)
-    generator.generate()
-
+    # Check for the prebuilt web app first, so a broken install fails before a long generation run
     site_location = web_dist_dir()
     if not os.path.isfile(os.path.join(site_location, "index.html")):
         print(f"Error: prebuilt web app not found at {site_location}.")
         print("Run 'make build-web' to build it.")
         sys.exit(1)
+
+    cfg = YamlConfig(args.config)
+
+    generator = SiteGenerator(cfg)
+    generator.generate()
 
     new_site_location = Config.instance().output_path
     print("Copying site to output location...")
