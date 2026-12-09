@@ -47,12 +47,12 @@ def main():
 
     # Start the server
     print(f"Serving site from: {output_path}")
-    print("Visit http://localhost:8000 in your browser")
+    print("Visit http://127.0.0.1:8000 in your browser")
     print("Press Ctrl+C to stop the server")
     print()
 
     try:
-        subprocess.run(["python3", "-m", "http.server", "--directory", output_path])
+        subprocess.run([sys.executable, "-m", "http.server", "--bind", "127.0.0.1", "--directory", output_path])
     except KeyboardInterrupt:
         print("\nServer stopped.")
         sys.exit(0)
