@@ -510,6 +510,8 @@ class TestQuoteUrl:
             ("http://example.com:8080/a b#c", "http://example.com:8080/a%20b%23c"),
             ("//cdn.example.com/x y", "//cdn.example.com/x%20y"),
             ("static/_gallery", "static/_gallery"),
+            ("/gallery//static", "/gallery/static"),
+            ("https://example.com//my//album/static", "https://example.com/my/album/static"),
         ],
     )
     def test_quotes_only_the_path(self, url, expected):
