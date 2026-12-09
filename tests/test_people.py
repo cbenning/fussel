@@ -191,9 +191,34 @@ class TestFaceThumbnailUrl:
             external_path=external_path,
         )
 
-        mock_img.save.assert_called_once_with("/output/ada-lovelace_my-photo-1-jpg.jpg")
+        mock_img.save.assert_called_once_with("/output/face_ada-lovelace_my-photo-1-jpg.jpg")
         person = People.instance().people["Ada Lovelace"]
-        assert person.src == url_path + "/ada-lovelace_my-photo-1-jpg.jpg"
+        assert person.src == url_path + "/face_ada-lovelace_my-photo-1-jpg.jpg"
+
+    @pytest.mark.parametrize("name, slug", [("Original", "original"), ("600x400", "600x400")])
+    @patch("fussel.generator.generate.People.extract_faces")
+    @patch("fussel.generator.generate.Image")
+    def test_face_crop_never_shares_a_name_with_another_copy(self, mock_image, mock_extract, name, slug):
+        """A person called "Original" or named like a size must not overwrite the original or a resized copy."""
+        mock_extract.return_value = [Face(name=name, geometry=FaceGeometry(w="0.2", h="0.3", x="0.5", y="0.5"))]
+        mock_img = MagicMock()
+        mock_img.size = (1000, 1000)
+        mock_img.crop.return_value = mock_img
+        mock_image.open.return_value.__enter__.return_value = mock_img
+        photo = Mock()
+        photo.slug = "p-jpg"
+
+        People.instance().detect_faces(
+            photo=photo,
+            original_src="/input/p.jpg",
+            largest_src="/output/600x400_p-jpg.jpg",
+            output_path="/output",
+            external_path="/static/_gallery/albums/a",
+        )
+
+        saved = mock_img.save.call_args.args[0]
+        assert saved == f"/output/face_{slug}_p-jpg.jpg"
+        assert saved not in ("/output/original_p-jpg.jpg", "/output/600x400_p-jpg.jpg")
 
 
 class TestPeopleExtractFaces:

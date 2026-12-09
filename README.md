@@ -359,7 +359,7 @@ When people detection is enabled, Fussel also writes `people.json` at the root o
       "slug": "jane-doe",
       "url": "#/collections/people/jane-doe",
       "count": 12,
-      "thumb": "static/_gallery/albums/trip/jane-doe_beach.jpg",
+      "thumb": "static/_gallery/albums/trip/face_jane-doe_beach-jpg.jpg",
       "photos": [
         {
           "name": "beach.jpg",
