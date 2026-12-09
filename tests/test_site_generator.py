@@ -2,11 +2,13 @@
 Tests for SiteGenerator class in fussel.generator.generate module.
 """
 
+import io
 import json
 from unittest.mock import Mock, patch
 
 import pytest
 import yaml
+from PIL import Image, ImageFile
 
 from fussel.fussel import YamlConfig
 from fussel.generator.generate import Albums, Config, People, Photos, Site, SiteGenerator
@@ -148,3 +150,43 @@ class TestWatermarkValidation:
         assert exc.value.code == 1
         assert "Watermark image not found" in capsys.readouterr().out
         mock_albums_class.instance.assert_not_called()
+
+    @pytest.mark.parametrize("content", ["svg", "empty", "truncated png"])
+    def test_generate_exits_early_when_watermark_image_cannot_be_read(self, tmp_path, capsys, monkeypatch, content):
+        from fussel.generator.generate import Albums, People, Photos, Site
+
+        for cls in (Config, Albums, People, Photos, Site):
+            monkeypatch.setattr(cls, "_instance", None)
+        png = io.BytesIO()
+        Image.new("RGBA", (50, 50), "red").save(png, "PNG")
+        watermark = tmp_path / "watermark.png"
+        watermark.write_bytes(
+            {"svg": b"<svg/>", "empty": b"", "truncated png": png.getvalue()[: png.getvalue().index(b"IDAT") + 8]}[
+                content
+            ]
+        )
+        album = tmp_path / "photos" / "Trip"
+        album.mkdir(parents=True)
+        Image.new("RGB", (200, 100), "blue").save(album / "one.jpg")
+        config_path = tmp_path / "config.yml"
+        config_path.write_text(
+            yaml.dump(
+                {
+                    "gallery": {
+                        "input_path": str(tmp_path / "photos"),
+                        "output_path": str(tmp_path / "site"),
+                        "parallel_tasks": 1,
+                        "people": {"enable": False},
+                        "watermark": {"enable": True, "path": str(watermark)},
+                    }
+                }
+            )
+        )
+
+        with pytest.raises(SystemExit) as exc:
+            SiteGenerator(YamlConfig(str(config_path))).generate()
+
+        assert exc.value.code == 1
+        assert "Watermark image cannot be read" in capsys.readouterr().out
+        assert not (tmp_path / "site").exists()
+        assert ImageFile.LOAD_TRUNCATED_IMAGES is True
