@@ -163,6 +163,9 @@ class TestMain:
             with pytest.raises(SystemExit):
                 main([])
 
+        # Fail before spending time on generation, not after it
+        mock_site_generator_class.return_value.generate.assert_not_called()
+
     def test_main_defaults_to_config_yml_in_cwd(self):
         assert parse_args([]).config == "config.yml"
         assert parse_args(["-c", "x.yml"]).config == "x.yml"

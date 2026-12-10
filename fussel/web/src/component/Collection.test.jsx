@@ -5,6 +5,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';
+import { albums_data } from '../gallery.js';
 
 // Mock data imports
 vi.mock('../gallery.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('../gallery.js', () => ({
           name: 'Beach Photo',
           slug: 'beach-photo',
           src: '/path/to/beach.jpg',
+          originalSrc: '/path/to/original_beach.jpg',
           srcSet: { '(500, 500)w': '/path/to/beach-500.jpg' }
         },
         {
@@ -30,7 +32,7 @@ vi.mock('../gallery.js', () => ({
   },
   people_data: {},
   photos_data: [],
-  site_data: {}
+  site_data: { allow_download: true }
 }));
 
 // Mock Swiper
@@ -193,6 +195,35 @@ describe('Collection', () => {
     fireEvent.click(closeButton);
 
     expect(mockNavigate).toHaveBeenCalledWith('/collections/albums/vacation-2024');
+  });
+
+  it('shows the download button for a photo with an original', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByTitle('Download original photo')).toBeInTheDocument();
+  });
+
+  it('hides the download button when the photo has no original', () => {
+    // The generator leaves originalSrc out when gallery.allow_download is False
+    const beach = albums_data['vacation-2024'].photos[0];
+    const originalSrc = beach.originalSrc;
+    delete beach.originalSrc;
+    try {
+      render(
+        <HashRouter>
+          <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+        </HashRouter>
+      );
+
+      expect(screen.getByTestId('modal')).toBeInTheDocument();
+      expect(screen.queryByTitle('Download original photo')).not.toBeInTheDocument();
+    } finally {
+      beach.originalSrc = originalSrc;
+    }
   });
 
   it('should render title for albums collection type', () => {
