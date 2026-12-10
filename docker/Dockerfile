@@ -1,8 +1,8 @@
 # Pinned so builds are repeatable. Dependabot opens PRs for new versions.
-FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 # Stage 1: build the web app. Only its output, fussel/web_dist, is used later.
-FROM alpine:3.24 AS web
+FROM alpine:3.25 AS web
 
 RUN apk add --no-cache nodejs npm
 
@@ -14,7 +14,7 @@ COPY fussel/web/ ./
 RUN npm run build
 
 # Stage 2: install fussel and its locked runtime dependencies into /fussel/.venv
-FROM alpine:3.24 AS build
+FROM alpine:3.25 AS build
 
 COPY --from=uv /uv /usr/local/bin/
 RUN apk add --no-cache python3
@@ -37,7 +37,7 @@ COPY --from=web /src/fussel/web_dist/ fussel/web_dist/
 RUN uv sync --locked --no-dev --extra docker --no-editable
 
 # Stage 3: the runtime image, with Python and the virtualenv but no build tools
-FROM alpine:3.24
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.source=https://github.com/cbenning/fussel
 LABEL org.opencontainers.image.description="A static photo gallery generator "
