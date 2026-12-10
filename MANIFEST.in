@@ -1,0 +1,6 @@
+# Make the test suite runnable from the sdist. setuptools adds only tests/test*.py by default,
+# so add the shared fixtures and the files the tests exercise.
+include tests/__init__.py tests/conftest.py
+include docker-compose.yml serve.py
+graft docker
+graft scripts
