@@ -88,6 +88,10 @@ describe('App routes', () => {
     expect(page('/collections/foo/bar/baz')).toBe('not-found');
   });
 
+  it('shows Not Found for a collection type named like an object property', () => {
+    expect(page('/collections/constructor/bar')).toBe('not-found');
+  });
+
   it('gates the people routes on people_enabled', () => {
     setFlags(true, true, false);
     expect(page('/collections/people')).toBe('not-found');

@@ -12,7 +12,7 @@ import { Helmet, HelmetProvider } from "react-helmet-async";
 // (albums or people; photos has its own routes), and Not Found otherwise.
 function EnabledCollectionType({ enabled, children }) {
   const { collectionType } = useParams();
-  return enabled[collectionType] ? children : <NotFound />;
+  return Object.hasOwn(enabled, collectionType) && enabled[collectionType] ? children : <NotFound />;
 }
 
 export default class App extends Component {

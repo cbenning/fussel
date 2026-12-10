@@ -19,6 +19,12 @@ import TimelineScrollbar from "./TimelineScrollbar";
 
 Modal.setAppElement('#app');
 
+// Photo slugs are unique only within an album, so views that mix albums key
+// photos on album and slug. Photos in albums.json and people.json carry no
+// albumSlug; their src (which includes the album folder) is unique instead.
+const photoKey = (photo) =>
+  photo.albumSlug ? `${photo.albumSlug}/${photo.slug}` : (photo.src || photo.slug);
+
 // FaceTagOverlay component for displaying face rectangles
 class FaceTagOverlay extends Component {
   constructor(props) {
@@ -281,7 +287,7 @@ class Collection extends Component {
     }
   }
 
-  openModal = (event) => {
+  openModal = (event, index) => {
 
     const collectionType = this.props.params.collectionType || 'photos';
     const collection = this.props.params.collection;
@@ -312,9 +318,8 @@ class Collection extends Component {
     
     console.log('Navigating to:', url);
     this.props.navigate(url);
-    this.setState({
-      viewerIsOpen: true
-    })
+    // The clicked index is exact; the URL alone can match several photos
+    this.setState(index === undefined ? { viewerIsOpen: true } : { viewerIsOpen: true, currentPhotoIndex: index })
     // Add listener to detect if the back button was pressed and the modal should be closed
     window.addEventListener('hashchange', this.modalStateTracker, false);
     // Prevent body scrolling when modal is open
@@ -386,8 +391,14 @@ class Collection extends Component {
     return {}
   }
 
-  // Helper function to find photo by slug, optionally using albumSlug for disambiguation
-  findPhotoIndex = (photos, slug, albumSlug) => {
+  // Helper function to find photo by slug, optionally using albumSlug for disambiguation.
+  // A slug alone can match photos from several albums, so keep currentIndex when that
+  // photo already matches.
+  findPhotoIndex = (photos, slug, albumSlug, currentIndex) => {
+    const current = photos[currentIndex];
+    if (current && current.slug === slug && (!albumSlug || current.albumSlug === albumSlug)) {
+      return currentIndex;
+    }
     if (!albumSlug) {
       // No albumSlug provided - find first match (backward compatibility)
       return photos.findIndex(p => p.slug === slug);
@@ -401,6 +412,17 @@ class Collection extends Component {
     
     // Fallback: if no exact match, find first with matching slug
     return photos.findIndex(p => p.slug === slug);
+  }
+
+  // Swiper's own lookup takes the first slide with the URL's hash. People views
+  // can hold several photos with that URL, so stay on the current one if it matches.
+  getSlideIndexForHash = (swiper, hash) => {
+    const matches = (slide) => slide?.getAttribute('data-hash') === hash;
+    const current = this.state.currentPhotoIndex;
+    if (matches(swiper.slides[current])) {
+      return current;
+    }
+    return Math.max(0, Array.from(swiper.slides).findIndex(matches));
   }
 
   handleSlideChange = (swiper) => {
@@ -475,13 +497,12 @@ class Collection extends Component {
     }
   }
 
-  getPhotoPeople = (photoSlug) => {
-    if (!people_data || !photoSlug) return [];
+  getPhotoPeople = (photo) => {
+    if (!photo || !Array.isArray(photo.faces)) return [];
     const people = [];
-    for (const personSlug in people_data) {
-      const person = people_data[personSlug];
-      if (person.photos && person.photos.some(p => p.slug === photoSlug)) {
-        people.push({ name: person.name, slug: personSlug });
+    for (const face of photo.faces) {
+      if (face && face.slug && !people.some(p => p.slug === face.slug)) {
+        people.push({ name: face.name, slug: face.slug });
       }
     }
     return people;
@@ -1006,7 +1027,7 @@ class Collection extends Component {
       
       // Use albumSlug from URL params if available for disambiguation
       const albumSlug = this.props.params.albumSlug;
-      const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug);
+      const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
       if (photoIndex !== -1 && photoIndex !== this.state.currentPhotoIndex) {
         this.setState({ currentPhotoIndex: photoIndex });
         this.swiperRef.slideTo(photoIndex);
@@ -1063,7 +1084,7 @@ class Collection extends Component {
     
     const totalPhotos = displayPhotos.length;
     const currentPhoto = displayPhotos[this.state.currentPhotoIndex] || null;
-    const photoPeople = currentPhoto ? this.getPhotoPeople(currentPhoto.slug) : [];
+    const photoPeople = currentPhoto ? this.getPhotoPeople(currentPhoto) : [];
     const allowDownload = site_data.allow_download;
     
     // Debug: Log displayPhotos when filtering is active
@@ -1278,7 +1299,7 @@ class Collection extends Component {
                 width: image.width,
                 height: image.height,
                 alt: image.name,
-                key: image.slug || i,
+                key: photoKey(image),
                 // Store original image data for onClick handler
                 originalImage: image
               };
@@ -1343,7 +1364,7 @@ class Collection extends Component {
               };
               
               console.log('Opening modal with slug:', clickedPhoto.slug, 'albumSlug:', clickedPhoto.albumSlug);
-              this.openModal(syntheticEvent);
+              this.openModal(syntheticEvent, index);
             }}
             renderPhoto={({ imageProps, photo, index }) => {
               // Use the index from react-photo-album, which matches displayPhotos array order
@@ -1449,7 +1470,7 @@ class Collection extends Component {
                 </span>
               </button>
             )}
-            {site_data.allow_download && currentPhoto && (
+            {site_data.allow_download && currentPhoto && currentPhoto.originalSrc && (
               <button className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
                 <span className="icon is-small">
                   <i className="fas fa-download"></i>
@@ -1482,7 +1503,7 @@ class Collection extends Component {
                   lookingFor: this.props.params.image
                 });
                 
-                const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug);
+                const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
                 console.log('Found photo at index:', photoIndex);
                 
                 if (photoIndex !== -1) {
@@ -1518,12 +1539,14 @@ class Collection extends Component {
             pagination={{ clickable: true, }}
             hashNavigation={{
               watchState: true,
+              getSlideIndex: this.getSlideIndexForHash,
             }}
             modules={[Keyboard, HashNavigation, Pagination, Navigation]}
             className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
           >
             {
-              displayPhotos.map(x => {
+              displayPhotos.map((x, i) => {
+                const isCurrent = i === this.state.currentPhotoIndex;
                 const collectionType = this.props.params.collectionType || 'photos';
                 const collection = this.props.params.collection;
                 
@@ -1543,28 +1566,28 @@ class Collection extends Component {
                 }
                 
                 return (
-                  <SwiperSlide key={x.slug} slug={x.slug} data-hash={hashUrl}>
+                  <SwiperSlide key={photoKey(x)} slug={x.slug} data-hash={hashUrl}>
                   <div 
                     className="swiper-slide-content"
-                    onPointerDown={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? this.handlePointerDown : undefined}
-                    onMouseDown={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? this.handlePointerDown : undefined}
-                    style={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? { cursor: 'grab' } : undefined}
+                    onPointerDown={this.state.zoomLevel > 1.0 && isCurrent ? this.handlePointerDown : undefined}
+                    onMouseDown={this.state.zoomLevel > 1.0 && isCurrent ? this.handlePointerDown : undefined}
+                    style={this.state.zoomLevel > 1.0 && isCurrent ? { cursor: 'grab' } : undefined}
                   >
                     <img 
                       title={x.name} 
                       src={x.src}
-                      className={`swiper-image ${this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? 'zoomed' : ''}`}
+                      className={`swiper-image ${this.state.zoomLevel > 1.0 && isCurrent ? 'zoomed' : ''}`}
                       data-slug={x.slug}
                       draggable={allowDownload && this.state.zoomLevel === 1.0}
                       onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
                       onDoubleClick={this.handleDoubleClick}
-                      style={this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug ? {
+                      style={this.state.zoomLevel > 1.0 && isCurrent ? {
                         transform: `translate(calc(-50% + ${this.state.panX}px), calc(-50% + ${this.state.panY}px)) scale(${this.state.zoomLevel})`,
                         transition: this._isDragging ? 'none' : 'transform 0.2s ease'
                       } : undefined}
                       ref={(imgEl) => {
                         // Attach native event listeners directly to bypass React/Swiper
-                        if (imgEl && this.state.zoomLevel > 1.0 && x.slug === currentPhoto?.slug) {
+                        if (imgEl && this.state.zoomLevel > 1.0 && isCurrent) {
                           // Remove old listeners if they exist
                           if (imgEl._panHandler) {
                             imgEl.removeEventListener('mousedown', imgEl._panHandler);
@@ -1584,7 +1607,7 @@ class Collection extends Component {
                         // Update refs for the currently active photo when its image loads
                         // Check both slug and index to ensure we're updating the right image
                         const currentPhoto = displayPhotos[this.state.currentPhotoIndex];
-                        if (currentPhoto && x.slug === currentPhoto.slug) {
+                        if (currentPhoto === x) {
                           this.imageRef = e.target;
                           this.currentImageRef = e.target;
                           this.slideContentRef = e.target.parentElement;
@@ -1603,10 +1626,10 @@ class Collection extends Component {
                         }
                       }}
                     />
-                    {this.state.showFaceTags && this.state.zoomLevel === 1.0 && x.faces && x.faces.length > 0 && x.slug === (displayPhotos[this.state.currentPhotoIndex]?.slug) && this.imageRef && this.slideContentRef && 
+                    {this.state.showFaceTags && this.state.zoomLevel === 1.0 && x.faces && x.faces.length > 0 && isCurrent && this.imageRef && this.slideContentRef && 
                      this.imageRef.complete && this.imageRef.naturalWidth > 0 && this.imageRef.naturalHeight > 0 && (
                       <FaceTagOverlay 
-                        key={x.slug}
+                        key={photoKey(x)}
                         faces={x.faces} 
                         imageRef={this.imageRef}
                         containerRef={this.slideContentRef}
