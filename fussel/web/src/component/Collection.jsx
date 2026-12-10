@@ -1469,7 +1469,7 @@ class Collection extends Component {
                 </span>
               </button>
             )}
-            {site_data.allow_download && currentPhoto && (
+            {site_data.allow_download && currentPhoto && currentPhoto.originalSrc && (
               <button className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
                 <span className="icon is-small">
                   <i className="fas fa-download"></i>
