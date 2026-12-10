@@ -43,11 +43,14 @@ LABEL org.opencontainers.image.source=https://github.com/cbenning/fussel
 LABEL org.opencontainers.image.description="A static photo gallery generator "
 LABEL org.opencontainers.image.licenses=MIT
 
-RUN apk add --no-cache python3 bash
+RUN apk add --no-cache python3 bash setpriv tini
 
 COPY --from=build /fussel/.venv /fussel/.venv
 COPY docker/start.sh docker/generate_config.sh docker/template_config.yml /
 
 WORKDIR /
 
+# tini runs as PID 1 and forwards signals to the whole process group (the generator and its workers),
+# so `docker stop` ends a run promptly instead of waiting for the kill timeout.
+ENTRYPOINT ["/sbin/tini", "-g", "--"]
 CMD ["/start.sh"]
