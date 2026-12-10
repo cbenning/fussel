@@ -108,6 +108,13 @@ describe('Collection accessibility', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).toHaveFocus();
     });
+
+    it('can hold focus itself, so Escape still works after clicking an option', () => {
+      renderCollection({ collectionType: 'photos' });
+      fireEvent.click(screen.getByRole('button', { name: /Select people/ }));
+      const menu = document.querySelector('.people-filter-dropdown-menu');
+      expect(menu).toHaveAttribute('tabindex', '-1');
+    });
   });
 
   describe('panning a zoomed photo', () => {
@@ -121,6 +128,8 @@ describe('Collection accessibility', () => {
       const image = zoomIn();
       expect(image).toHaveClass('zoomed');
       expect(image.style.touchAction).toBe('none');
+      // Drags can also start on the area around the image
+      expect(image.closest('.swiper-slide-content').style.touchAction).toBe('none');
     });
 
     it('ends the drag when the pointer is cancelled', () => {

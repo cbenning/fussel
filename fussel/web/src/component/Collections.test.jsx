@@ -110,6 +110,27 @@ describe('Collections', () => {
     expect(screen.getByText('Albums')).toBeInTheDocument();
   });
 
+  it('should not write the collectionType prop into params', () => {
+    const params = {};
+    render(
+      <HashRouter>
+        <Collections collectionType="albums" params={params} />
+      </HashRouter>
+    );
+
+    expect(params).toEqual({});
+  });
+
+  it('should render Not Found for an unknown collection type', () => {
+    render(
+      <HashRouter>
+        <Collections params={{ collectionType: 'foo' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('Not Found')).toBeInTheDocument();
+  });
+
   // Note: Photo count singular/plural logic is tested above in "should render cards" tests
 
   it('should create links to collection pages', () => {

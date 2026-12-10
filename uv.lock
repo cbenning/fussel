@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11.5"
 
 [[package]]
@@ -156,7 +156,6 @@ version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
-    { name = "jinja2-cli" },
     { name = "pillow" },
     { name = "python-slugify" },
     { name = "pyyaml" },
@@ -165,12 +164,17 @@ dependencies = [
 
 [package.optional-dependencies]
 dev = [
+    { name = "jinja2-cli" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-mock" },
     { name = "ruff" },
 ]
+docker = [
+    { name = "jinja2-cli" },
+]
 test = [
+    { name = "jinja2-cli" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-mock" },
@@ -179,7 +183,9 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.3" },
-    { name = "jinja2-cli" },
+    { name = "jinja2-cli", marker = "extra == 'dev'" },
+    { name = "jinja2-cli", marker = "extra == 'docker'" },
+    { name = "jinja2-cli", marker = "extra == 'test'" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.3" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.0.3" },
@@ -192,7 +198,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.9.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4.0" },
 ]
-provides-extras = ["test", "dev"]
+provides-extras = ["docker", "test", "dev"]
 
 [[package]]
 name = "iniconfig"
