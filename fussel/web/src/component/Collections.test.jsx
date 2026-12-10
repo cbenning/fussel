@@ -44,6 +44,18 @@ vi.mock('./withRouter', () => ({
 }));
 
 describe('Collections', () => {
+  it('gives the breadcrumb link an href', () => {
+    const { container } = render(
+      <HashRouter>
+        <Collections params={{ collectionType: 'people' }} />
+      </HashRouter>
+    );
+
+    const link = container.querySelector('.breadcrumb a');
+    expect(link).toHaveAttribute('href', '#/collections/people');
+    expect(link).toHaveAttribute('aria-current', 'page');
+  });
+
   it('should render title for albums collection type', () => {
     render(
       <HashRouter>
