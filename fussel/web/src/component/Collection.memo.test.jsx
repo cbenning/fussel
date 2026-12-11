@@ -11,7 +11,8 @@ import { photos_data } from '../gallery.js';
 
 vi.mock('../gallery.js', () => {
   const alice = { name: 'Alice', slug: 'alice', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } };
-  const photo = (slug, date) => ({
+  const bob = { name: 'Bob', slug: 'bob', geometry: { x: 0.2, y: 0.2, w: 0.1, h: 0.1 } };
+  const photo = (slug, date, faces = [alice]) => ({
     name: `${slug}.jpg`,
     slug,
     albumSlug: 'album',
@@ -20,14 +21,24 @@ vi.mock('../gallery.js', () => {
     width: 100,
     height: 100,
     date,
-    faces: [alice],
+    faces,
   });
-  const older = photo('older', '2024-01-01T00:00:00');
+  const older = photo('older', '2024-01-01T00:00:00', [alice, bob]);
   const newer = photo('newer', '2024-06-01T00:00:00');
+  const other = photo('other', '2024-03-01T00:00:00');
+  // photos_data and the first album share one array, so only the collection type tells
+  // the Photos view (sorted) and the album view (in order) apart
+  const all = [older, newer];
   return {
-    albums_data: { album: { name: 'Album', slug: 'album', photos: [older, newer] } },
-    people_data: { alice: { name: 'Alice', slug: 'alice', photos: [older, newer] } },
-    photos_data: [older, newer],
+    albums_data: {
+      album: { name: 'Album', slug: 'album', photos: all },
+      second: { name: 'Second', slug: 'second', photos: [other] },
+    },
+    people_data: {
+      alice: { name: 'Alice', slug: 'alice', photos: [older, newer] },
+      bob: { name: 'Bob', slug: 'bob', photos: [older] },
+    },
+    photos_data: all,
     site_data: {},
   };
 });
@@ -67,12 +78,16 @@ vi.mock('./withRouter', () => ({
   default: (Component) => (props) => <Component {...props} navigate={() => {}} />,
 }));
 
-const renderPhotos = () =>
+const renderCollection = (params) =>
   render(
     <HashRouter>
-      <Collection params={{ collectionType: 'photos' }} />
+      <Collection params={params} />
     </HashRouter>
   );
+
+const renderPhotos = () => renderCollection({ collectionType: 'photos' });
+
+const shownPhotos = () => screen.getAllByRole('img').map((img) => img.alt);
 
 const filterByAlice = () => {
   fireEvent.click(screen.getByText('Select people...'));
@@ -106,6 +121,55 @@ describe('Collection photo list', () => {
     fireEvent.click(screen.getByText('1 person selected'));
 
     expect(timelinePhotos[timelinePhotos.length - 1]).toBe(filtered);
+  });
+
+  // The cached list must be rebuilt whenever one of its inputs changes
+
+  it('re-sorts when the sort order changes', () => {
+    renderPhotos();
+    expect(shownPhotos()).toEqual(['newer.jpg', 'older.jpg']);
+
+    fireEvent.change(screen.getByDisplayValue('Newest first'), { target: { value: 'asc' } });
+
+    expect(shownPhotos()).toEqual(['older.jpg', 'newer.jpg']);
+  });
+
+  it('drops photos that the people filter removes, and brings them back', () => {
+    renderPhotos();
+    fireEvent.click(screen.getByText('Select people...'));
+    fireEvent.click(screen.getByText('Bob'));
+
+    expect(shownPhotos()).toEqual(['older.jpg']);
+
+    fireEvent.click(screen.getByText('Bob'));
+
+    expect(shownPhotos()).toEqual(['newer.jpg', 'older.jpg']);
+  });
+
+  it('shows the photos of a different album after a rerender', () => {
+    const { rerender } = renderCollection({ collectionType: 'albums', collection: 'album' });
+    expect(shownPhotos()).toEqual(['older.jpg', 'newer.jpg']);
+
+    rerender(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'second' }} />
+      </HashRouter>
+    );
+
+    expect(shownPhotos()).toEqual(['other.jpg']);
+  });
+
+  it('does not sort an album like the Photos view when the same photos are shown', () => {
+    const { rerender } = renderPhotos();
+    expect(shownPhotos()).toEqual(['newer.jpg', 'older.jpg']);
+
+    rerender(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'album' }} />
+      </HashRouter>
+    );
+
+    expect(shownPhotos()).toEqual(['older.jpg', 'newer.jpg']);
   });
 
   it('does not log while rendering and filtering', () => {

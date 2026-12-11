@@ -62,6 +62,8 @@ To update, run `uv tool upgrade fussel` (`uvx` fetches the latest version each t
 
 Relative paths in the config (such as `gallery.output_path`) resolve from the directory you run `fussel` in. Without `--config` it reads `./config.yml`.
 
+`gallery.output_path` must not be `gallery.input_path` or a folder inside it. Fussel stops with an error, because the generated site would be imported as albums on the next run.
+
 ### Option 2: Using Docker (No Python Required)
 
 Docker runs Fussel without installing anything else locally.
@@ -108,7 +110,9 @@ docker run \
 
 **Notes:**
 - Replace `<input-dir>` and `<output-dir>` with absolute paths to your directories
-- The `PGID` and `PUID` environment variables set the output folder permissions to match your user, preventing root-owned files
+- The `PGID` and `PUID` environment variables make the container generate the gallery as your user, so the output files belong to you, preventing root-owned files
+- Instead of `PUID`/`PGID` you can run the container as your user with `--user $(id -u):$(id -g)`. The output folder must then already exist and be writable by you
+- With either, that user needs read access to all your photos (and to a custom watermark), otherwise the run stops before generating and names examples. If access comes from a group, set `PGID` to it or add it with `--group-add <gid>` (`group_add` in compose)
 - After the container completes, your generated gallery will be in `<output-dir>`
 
 See [Docker Configuration](#-docker-configuration) below for all available options.
@@ -198,7 +202,7 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | Feature | JPEG | PNG | GIF | AVIF | WebP |
 |---------|------|-----|-----|------|------|
 | Thumbnails and resized sizes | Yes | Yes | Partial (first frame only) | Yes | Partial (first frame only if animated) |
-| Original download | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
+| Original download (if `allow_download`) | Yes | Yes | Yes (animation kept) | Yes | Yes (animation kept) |
 | Face tags (XMP) and People galleries | Yes | Yes (if XMP embedded) | No (skipped) | Yes (if XMP embedded) | Yes (if XMP embedded) |
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
@@ -226,7 +230,15 @@ gallery:
   parallel_tasks: 4                  # Parallel processing workers
   exif_transpose: False              # Use EXIF rotation data
   allow_download: True               # Allow downloading original photos
+  exif:
+    gps: False                       # Publish GPS location (info panel and downloaded originals)
 ```
+
+With `allow_download: False`, original files are not copied into the site, and copies left by an earlier run are deleted. The download button is hidden, and right-click save and drag-to-save are blocked. Visitors can still save the resized images they are shown, for example with the browser's developer tools or a screenshot. Resized images are limited by width only (`photo_sizes`, 1600px wide by default), so a photo narrower than that, such as a tall portrait, is shown at its full resolution.
+
+GPS location is private by default. With `exif.gps: False`, Fussel leaves it out of the info panel and does not search files for GPS fields. Instead it rebuilds every published image from a list of what may stay: the picture itself (never re-encoded in originals), the colour profile, animation settings, and the basic camera, lens, exposure, date, orientation, artist and copyright EXIF tags. Everything else is removed from the originals offered for download, whether or not they have a location: XMP (including ratings, keywords, captions and face tags), IPTC, comments, maker notes, embedded thumbnails, extra pictures in multi-picture JPEGs (stereo pairs, HDR gain maps) and videos appended to motion photos. Face tags and dates in the gallery are still read from your input files.
+
+If a file cannot be rebuilt with certainty (damaged files, animated AVIF, AVIF with unfamiliar parts, and formats other than JPEG, PNG, GIF, WebP and AVIF), the photo still appears in the gallery from its resized copies, but without a download button. Each such photo is named in the output. Location that is visible in the picture, or typed into the file name or the artist or copyright tags, is not removed.
 
 ### Album Settings
 
@@ -267,6 +279,8 @@ gallery:
     size_ratio: 0.3                  # Watermark size (0.0-1.0)
 ```
 
+The watermark is drawn on every resized copy: the thumbnails and every display size. Original downloads (`allow_download: True`) are never watermarked. A watermark marks the photos as yours. It does not stop anyone copying them, and it can be cropped or edited out. Changing watermark settings only affects newly generated images, so run once with `overwrite: True` to apply them to an existing gallery.
+
 ### Site Settings
 
 ```yaml
@@ -289,6 +303,7 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
+- `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
 - `SITE_TITLE` - Gallery title (default: "Fussel Gallery")
@@ -310,6 +325,7 @@ docker run \
   -e OVERWRITE="False" \
   -e EXIF_TRANSPOSE="False" \
   -e ALLOW_DOWNLOAD="True" \
+  -e EXIF_GPS="False" \
   -e RECURSIVE="True" \
   -e RECURSIVE_NAME_PATTERN="{parent_album} > {album}" \
   -e FACE_TAG_ENABLE="True" \
@@ -351,7 +367,7 @@ When people detection is enabled, Fussel also writes `people.json` at the root o
       "slug": "jane-doe",
       "url": "#/collections/people/jane-doe",
       "count": 12,
-      "thumb": "static/_gallery/albums/trip/jane-doe_beach.jpg",
+      "thumb": "static/_gallery/albums/trip/face_jane-doe_beach-jpg.jpg",
       "photos": [
         {
           "name": "beach.jpg",
@@ -417,6 +433,12 @@ fussel/
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
+
+## ⬆️ Upgrading: GPS location is now off by default
+
+Earlier versions published each photo's GPS location in the info panel and in the original files offered for download. Fussel now leaves it out unless you set `gallery.exif.gps: True` (Docker: `EXIF_GPS=True`). You do not need `overwrite: True`: the next run first cleans every image already in `<output>/static/_gallery/albums` (deleting any it cannot clean, which is then generated again), and afterwards deletes originals that it did not publish, such as those of removed or broken photos and removed albums. Copies of your gallery already uploaded elsewhere keep the location until you upload the new output and delete the files that are gone; an upload that only adds files is not enough. Because every output file is read on each run, runs on large galleries take longer.
+
+The run stops with an error if the input folder lies inside `<output>/static/_gallery`, or if a link leads from there into the input folder.
 
 ## ⬆️ Upgrading a clone from Yarn to npm
 

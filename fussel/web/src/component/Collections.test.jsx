@@ -44,6 +44,18 @@ vi.mock('./withRouter', () => ({
 }));
 
 describe('Collections', () => {
+  it('gives the breadcrumb link an href', () => {
+    const { container } = render(
+      <HashRouter>
+        <Collections params={{ collectionType: 'people' }} />
+      </HashRouter>
+    );
+
+    const link = container.querySelector('.breadcrumb a');
+    expect(link).toHaveAttribute('href', '#/collections/people');
+    expect(link).toHaveAttribute('aria-current', 'page');
+  });
+
   it('should render title for albums collection type', () => {
     render(
       <HashRouter>
@@ -96,6 +108,27 @@ describe('Collections', () => {
     );
 
     expect(screen.getByText('Albums')).toBeInTheDocument();
+  });
+
+  it('should not write the collectionType prop into params', () => {
+    const params = {};
+    render(
+      <HashRouter>
+        <Collections collectionType="albums" params={params} />
+      </HashRouter>
+    );
+
+    expect(params).toEqual({});
+  });
+
+  it('should render Not Found for an unknown collection type', () => {
+    render(
+      <HashRouter>
+        <Collections params={{ collectionType: 'foo' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('Not Found')).toBeInTheDocument();
   });
 
   // Note: Photo count singular/plural logic is tested above in "should render cards" tests
