@@ -333,6 +333,30 @@ class TestExifAndDate:
         assert info["image"] == {"color_space": "sRGB"}
         assert Photo._extract_date(path) == EXIF_DATE_ISO
 
+    @pytest.mark.parametrize(
+        "seconds, expected",
+        [
+            (1 / 8000, "1/8000s"),
+            (1 / 60, "1/60s"),
+            (0.0166, "1/60s"),  # a camera that writes the fraction as a rounded decimal
+            (1 / 3, "1/3s"),
+            (0.5, "1/2s"),
+            (0.8, "0.8s"),
+            (0.6, "0.6s"),
+            (0.4, "0.4s"),
+            (0.3, "0.3s"),
+            (0.99, "1.0s"),
+            (1, "1.0s"),
+            (30, "30.0s"),
+        ],
+    )
+    def test_exposure_time_reads_as_a_fraction_only_when_it_is_one(self, tmp_path, seconds, expected):
+        exif = Image.Exif()
+        exif.get_ifd(0x8769)[33434] = seconds
+        path = save_image(tmp_path / "img.jpg", exif=exif)
+
+        assert Photo._extract_exif(path)["shot"]["exposure"] == expected
+
     @pytest.mark.parametrize("ext", EXIF_FORMATS)
     def test_every_exif_field_is_extracted(self, tmp_path, ext):
         """Guards the EXIF tag names: a wrong one is swallowed by the broad except and just drops the field."""
