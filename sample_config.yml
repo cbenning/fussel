@@ -80,6 +80,10 @@ gallery:
     # Default: True
     enable: True
 
+    # How many photos people.json lists for each person. The count it reports is always the full total.
+    # Default: 6
+    manifest_photos: 6
+
   watermark:
     # Enable placement of watermark in bottom right corner of every resized photo
     # (thumbnails and display sizes). Original downloads are never watermarked.
