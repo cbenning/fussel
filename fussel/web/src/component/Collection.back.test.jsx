@@ -4,9 +4,9 @@
  * real App, router, Swiper and react-modal. Only the grid is replaced, and
  * Swiper and the photos are given a size, which jsdom (having no layout) lacks.
  */
-import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { HashRouter } from 'react-router';
+import React, { useLayoutEffect } from 'react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { HashRouter, useLocation } from 'react-router';
 import App from './App';
 
 vi.hoisted(() => {
@@ -51,25 +51,50 @@ vi.mock('react-photo-album', () => ({
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
 
+// Records the path the router has rendered, so the test can tell when it has caught up
+// with the address bar.
+function RenderedPath() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    document.body.dataset.renderedPath = pathname;
+  });
+  return null;
+}
+
 // jsdom fires popstate and hashchange back to back. Browsers queue hashchange as
-// a later task, after the router has already rendered the new URL.
+// a later task, after the router has already rendered the new URL. A fixed delay
+// is not enough on a slow machine, so wait until the router has rendered it.
 const queueHashChange = (event) => {
   if (event.queued) return;
   event.stopImmediatePropagation();
   const { oldURL, newURL } = event;
-  setTimeout(() => {
+  const path = newURL.split('#')[1];
+  const deadline = Date.now() + 5000;
+  const dispatch = () => {
+    if (document.body.dataset.renderedPath !== path && Date.now() < deadline) {
+      setTimeout(dispatch, 5);
+      return;
+    }
     const later = new HashChangeEvent('hashchange', { oldURL, newURL });
     later.queued = true;
     window.dispatchEvent(later);
-  });
+  };
+  setTimeout(dispatch);
 };
 
-// Long enough for the router, hashchange, Swiper's frames and the face overlay.
-// Not inside act(), which would hold back rendering until after the hashchange.
+// Waits for something that has to happen: the router, hashchange, Swiper's frames and
+// the face overlay take as long as the machine needs. Never inside act(), which would
+// hold back rendering until after the hashchange.
+const until = (check) => waitFor(check, { timeout: 5000 });
+
+// Gives something that must NOT happen (a viewer that reopens) time to show up.
+// Only used after an `until`, so a slow machine can at worst miss a regression, not
+// report a failure that is not there.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
-const go = async (delta) => {
+const go = async (delta, hash) => {
   window.history.go(delta);
+  await until(() => expect(window.location.hash).toBe(hash));
   await settle();
 };
 
@@ -79,13 +104,13 @@ const openSecondPhoto = async (start) => {
   window.history.pushState(null, '', `#${start}`);
   render(
     <HashRouter>
+      <RenderedPath />
       <App />
     </HashRouter>
   );
-  await settle();
+  await until(() => expect(screen.getAllByTestId('grid-photo')).toHaveLength(2));
   fireEvent.click(screen.getAllByTestId('grid-photo')[1]);
-  await settle();
-  expect(viewerImage()).toHaveAttribute('src', '/trip/two.jpg');
+  await until(() => expect(viewerImage()).toHaveAttribute('src', '/trip/two.jpg'));
 };
 
 const clickInfoLink = (name) => {
@@ -96,7 +121,7 @@ const clickInfoLink = (name) => {
 const clickFaceTag = async () => {
   fireEvent.click(screen.getByTitle('Toggle face tags'));
   fireEvent.load(viewerImage());
-  await settle();
+  await until(() => expect(document.querySelector('.face-tag-label')).not.toBeNull());
   fireEvent.click(document.querySelector('.face-tag-label'));
 };
 
@@ -136,6 +161,7 @@ describe('Back after following a link out of the viewer', () => {
     // Collection leaves its hashchange listener behind when it unmounts
     hashListeners.splice(0).forEach((listener) => window.removeEventListener('hashchange', listener));
     document.body.className = '';
+    delete document.body.dataset.renderedPath;
     vi.restoreAllMocks();
   });
 
@@ -147,20 +173,20 @@ describe('Back after following a link out of the viewer', () => {
     await openSecondPhoto(start);
 
     await follow();
+    await until(() => {
+      expect(window.location.hash).toBe(target);
+      expect(viewerImage()).toBeNull();
+    });
     await settle();
-    expect(window.location.hash).toBe(target);
+
+    await go(-1, `#${start}`);
+
+    await until(() => expect(screen.getAllByTestId('grid-photo')).toHaveLength(2));
     expect(viewerImage()).toBeNull();
+    await until(() => expect(document.body).not.toHaveClass('noscroll'));
 
-    await go(-1);
+    await go(1, target);
 
-    expect(window.location.hash).toBe(`#${start}`);
-    expect(viewerImage()).toBeNull();
-    expect(screen.getAllByTestId('grid-photo')).toHaveLength(2);
-    expect(document.body).not.toHaveClass('noscroll');
-
-    await go(1);
-
-    expect(window.location.hash).toBe(target);
     expect(viewerImage()).toBeNull();
   });
 });
