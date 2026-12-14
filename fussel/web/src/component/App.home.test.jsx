@@ -140,6 +140,6 @@ describe('Home page when albums are disabled', () => {
     expect(viewerImage()).toBeNull();
     expect(window.location.hash).toBe('#/collections/photos');
     expect(screen.getAllByTestId('grid-photo')).toHaveLength(2);
-    expect(document.body).not.toHaveClass('noscroll');
+    expect(document.body).not.toHaveClass('ReactModal__Body--open');
   });
 });

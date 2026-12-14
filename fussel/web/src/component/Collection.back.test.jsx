@@ -197,7 +197,7 @@ describe('Back after following a link out of the viewer', () => {
 
     await until(() => expect(screen.getAllByTestId('grid-photo')).toHaveLength(2));
     expect(viewerImage()).toBeNull();
-    await until(() => expect(document.body).not.toHaveClass('noscroll'));
+    await until(() => expect(document.body).not.toHaveClass('ReactModal__Body--open'));
 
     await go(1, target);
 
