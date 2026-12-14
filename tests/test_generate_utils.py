@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Albums, Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
+from fussel.generator.generate import Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
 
 
 class TestSimpleEncoder:
@@ -43,10 +43,6 @@ class TestSimpleEncoder:
 
 class TestSite:
     """Tests for Site singleton class."""
-
-    def setup_method(self):
-        """Reset Site singleton before each test."""
-        Site._instance = None
 
     def test_cannot_instantiate_directly(self):
         """Test that Site cannot be instantiated directly."""
@@ -239,21 +235,17 @@ class TestPhoto:
         mock_watermark_img.size = (100, 50)
 
         # Image.open is called for:
-        # Capture date extraction (1x original photo): EXIF, then XMP
-        # EXIF metadata extraction (1x original photo): _extract_exif
-        # Verification (2x original photo): verify, transpose
+        # Verification (2x original photo): verify, then transpose (capture date and EXIF are read here too)
         # Processing (1x new_original_photo): get size
         # Thumbnails (4x new_original_photo): 500x500, 800x800, 1024x1024, 1600x1600
         # Watermark (1x watermark_path)
-        # Total: 10 calls
+        # Total: 8 calls
         def cm(img):
             return MagicMock(__enter__=Mock(return_value=img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            cm(mock_img),  # capture date (EXIF, then XMP)
-            cm(mock_img),  # _extract_exif
             cm(mock_img),  # verify
-            cm(mock_img),  # transpose
+            cm(mock_img),  # capture date, EXIF and transpose
             cm(mock_img),  # get size
             cm(mock_img),  # thumbnail 500x500
             cm(mock_img),  # thumbnail 800x800
@@ -333,10 +325,8 @@ class TestPhoto:
             return MagicMock(__enter__=Mock(return_value=img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            cm(mock_img),  # capture date (EXIF, then XMP)
-            cm(mock_img),  # _extract_exif
             cm(mock_img),  # verify
-            cm(mock_img),  # transpose
+            cm(mock_img),  # capture date, EXIF and transpose
             cm(mock_img),  # get size from new_original_photo
             cm(mock_img),  # thumbnail 500x500
             cm(mock_watermark_img),  # watermark
@@ -452,13 +442,11 @@ class TestPhotoUnidentifiedImageError:
 
         good_cm = MagicMock(__enter__=Mock(return_value=mock_img), __exit__=Mock())
 
-        # First call is the capture date, then _extract_exif, then verify, then
-        # transpose, then the copy open raises UnidentifiedImageError.
+        # First call is verify, then capture date, EXIF and transpose, then the
+        # copy open raises UnidentifiedImageError.
         mock_image.open.side_effect = [
-            good_cm,  # capture date (EXIF, then XMP)
-            good_cm,  # _extract_exif
             good_cm,  # verify
-            good_cm,  # transpose
+            good_cm,  # capture date, EXIF and transpose
             bad_cm,  # open new_original_photo -> UnidentifiedImageError
         ]
         mock_exists.return_value = True  # file exists at cleanup time
@@ -504,12 +492,8 @@ class TestPhotoUnidentifiedImageError:
         good_cm = MagicMock(__enter__=Mock(return_value=mock_img), __exit__=Mock())
 
         mock_image.open.side_effect = [
-            good_cm,
-            good_cm,
-            good_cm,  # EXIF date methods
-            good_cm,  # _extract_exif
-            good_cm,
-            good_cm,  # verify + transpose
+            good_cm,  # verify
+            good_cm,  # capture date, EXIF and transpose
             bad_cm,  # open copy -> UnidentifiedImageError
         ]
         mock_exists.return_value = False  # file was never written
@@ -531,10 +515,6 @@ class TestPhotoUnidentifiedImageError:
 
 class TestPhotos:
     """Tests for Photos singleton: collect_all_photos and sort_photos."""
-
-    def setup_method(self):
-        Photos._instance = None
-        Albums._instance = None
 
     @patch("fussel.generator.generate.Albums")
     def test_collect_all_photos_empty(self, mock_albums_class):
@@ -647,6 +627,30 @@ def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpos
     assert (photo.width, photo.height) == expected_size
     with Image.open(tmp_path / os.path.basename(photo.src)) as thumb:
         assert (thumb.width > thumb.height) == (photo.width > photo.height)
+
+
+def test_process_photo_src_set_is_keyed_by_width_with_custom_sizes(tmp_path):
+    """srcSet maps "<width>w" to a single URL string, for whatever gallery.photo_sizes is set to."""
+    Image.new("RGB", (1000, 500)).save(tmp_path / "photo.jpg")
+
+    with patch("fussel.generator.generate.Config") as mock_config:
+        mock_config.instance.return_value.configure_mock(
+            overwrite=True,
+            watermark_enabled=False,
+            people_enabled=False,
+            exif_transpose=False,
+            photo_sizes=[(300, 300), (600, 600), (2000, 2000)],
+        )
+        photo = Photo.process_photo("/ext", str(tmp_path / "photo.jpg"), "photo.jpg", "photo", str(tmp_path), None)
+
+    # The 2000px size is larger than the photo, so it is the photo's own width
+    assert photo.srcSet == {
+        "300w": "/ext/300x150_photo.jpg",
+        "600w": "/ext/600x300_photo.jpg",
+        "1000w": "/ext/1000x500_photo.jpg",
+    }
+    assert photo.thumb == "/ext/300x150_photo.jpg"
+    assert photo.src == "/ext/1000x500_photo.jpg"
 
 
 @pytest.mark.parametrize("image_format, extension", [("PNG", ".jpg"), ("GIF", ".jpeg"), ("JPEG", ".png")])
