@@ -1100,7 +1100,7 @@ class Collection extends Component {
               
               this.openModal(syntheticEvent, index);
             }}
-            renderPhoto={({ imageProps, photo, index }) => {
+            render={{ image: (imageProps, { photo, index }) => {
               // Use the index from react-photo-album, which matches displayPhotos array order
               // react-photo-album calculates width/height for masonry - don't override
               // Merge className to ensure both react-photo-album's class and ours are applied
@@ -1124,7 +1124,7 @@ class Collection extends Component {
               return (
                 <img {...finalProps} />
               );
-            }}
+            } }}
           />
         </div>
         {isPhotos && (

@@ -18,6 +18,8 @@ vi.mock('../gallery.js', () => ({
           name: 'Beach Photo',
           slug: 'beach-photo',
           src: '/path/to/beach.jpg',
+          width: 1600,
+          height: 1200,
           originalSrc: '/path/to/original_beach.jpg',
           // Built with custom gallery.photo_sizes, so there is no 500px size
           thumb: '/path/to/beach-320.jpg',
@@ -27,6 +29,8 @@ vi.mock('../gallery.js', () => ({
           name: 'Mountain Photo',
           slug: 'mountain-photo',
           src: '/path/to/mountain.jpg',
+          width: 1200,
+          height: 1600,
           thumb: '/path/to/mountain-500.jpg'
           // No srcSet: the grid must not depend on it
         }
@@ -53,21 +57,10 @@ vi.mock('swiper/modules', () => ({
   Navigation: {}
 }));
 
-// Mock react-photo-album
-vi.mock('react-photo-album', () => ({
-  MasonryPhotoAlbum: ({ photos, onClick }) => (
-    <div data-testid="photo-album">
-      {(photos || []).map((photo, index) => (
-        <img
-          key={photo.key || index}
-          src={photo.src}
-          alt={photo.alt}
-          onClick={() => onClick && onClick({ photo, index })}
-        />
-      ))}
-    </div>
-  )
-}));
+// react-photo-album is not mocked: a mock that accepts any prop hid that the
+// v2 renderPhoto prop was ignored by v3 (#237). It only needs a container width,
+// which jsdom reports as 0.
+Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1000 });
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
 
@@ -326,5 +319,30 @@ describe('Collection viewer pan listeners', () => {
 
     // Exactly one: none would leave the image with no way to start a drag, many is the leak
     expect(countListeners(img, 'pointerdown')).toBe(1);
+  });
+});
+
+describe('Collection grid images', () => {
+  it('passes our attributes to the react-photo-album images', async () => {
+    // Set the flag this test depends on; other tests may want another default
+    const { site_data } = await import('../gallery.js');
+    const allowDownload = site_data.allow_download;
+    site_data.allow_download = false;
+    onTestFinished(() => { site_data.allow_download = allowDownload; });
+
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    const beach = screen.getByAltText('Beach Photo');
+    const mountain = screen.getByAltText('Mountain Photo');
+    expect(beach).toHaveClass('react-photo-album--image', 'gallery-image');
+    expect(beach).toHaveAttribute('data-photo-index', '0');
+    expect(beach).toHaveAttribute('data-photo-slug', 'beach-photo');
+    expect(mountain).toHaveAttribute('data-photo-index', '1');
+    // allow_download is off, so right-click is blocked.
+    expect(fireEvent.contextMenu(beach)).toBe(false);
   });
 });

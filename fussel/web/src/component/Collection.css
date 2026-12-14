@@ -35,9 +35,6 @@ Keep an eye on the ticket and maybe one day I can remove this */
   border-radius: 4px;
   transition: transform 0.2s ease, opacity 0.2s ease;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  -webkit-user-drag: none;
-  user-drag: none;
-  -webkit-touch-callout: none;
   /* Let react-photo-album control width/height for masonry layout */
   max-width: 100%;
   height: auto;
