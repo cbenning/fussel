@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+import math
 import os
 import posixpath
 import shutil
@@ -16,6 +17,7 @@ from PIL import Image, ImageFile, ImageOps, UnidentifiedImageError
 from PIL.ExifTags import GPS, IFD, Base
 from PIL.Image import registered_extensions
 from rich import print
+from rich.markup import escape
 
 from .config import Config
 from .people_manifest import write_people_manifest
@@ -112,6 +114,17 @@ def _parse_xmp(packet):
     """Parse an XMP packet and return its rdf:Description elements."""
     soup = _parse_xmp_soup(packet)
     return soup.find_all("rdf:description") or soup.find_all("description")
+
+
+def _is_valid_face_area(w, h, x, y):
+    """True for an MWG face area in normalized coordinates: a centre inside the image and a non-zero size."""
+    try:
+        w, h, x, y = (float(value) for value in (w, h, x, y))
+    except (TypeError, ValueError):
+        return False
+    if not all(math.isfinite(value) for value in (w, h, x, y)):
+        return False
+    return 0 < w <= 1 and 0 < h <= 1 and 0 <= x <= 1 and 0 <= y <= 1
 
 
 def _region_field(element, field):
@@ -214,7 +227,7 @@ class People:
         # Store face data on the photo object
         photo.faces = []
         for face in faces:
-            print(f" ------> Found: [cyan]{face.name}[/cyan]")
+            print(f" ------> Found: [cyan]{escape(face.name)}[/cyan]")
 
             if face.name not in self.people.keys():
                 unique_person_slug = find_unique_slug(self.slugs, self.slugs_lock, face.name)
@@ -239,22 +252,34 @@ class People:
             )
 
             if not person.has_thumbnail():
-                with Image.open(largest_src) as im:
-                    face_size = face.geometry.w, face.geometry.h
-                    face_position = face.geometry.x, face.geometry.y
-                    # Named after the photo slug like the other generated images, never the original file name.
-                    # The face_ prefix keeps a person called "Original" or "600x400" from hitting another copy.
-                    new_face_photo = os.path.join(
-                        output_path,
-                        "face_%s_%s%s" % (person.slug, os.path.basename(photo.slug), extract_extension(original_src)),
+                try:
+                    person.src = self._make_face_thumbnail(
+                        face, person, photo, original_src, largest_src, output_path, external_path
                     )
-                    box = calculate_face_crop_dimensions(im.size, face_size, face_position)
-                    im_cropped = im.crop(box)
-                    im_cropped.save(new_face_photo)
-                    self.thumbnail_files.add(new_face_photo)
-                    person.src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
+                except Exception as e:
+                    # The person keeps no thumbnail for now; a later photo of them can still provide one
+                    print(
+                        f"[yellow]Could not make a face thumbnail[/yellow] for [cyan]{escape(face.name)}[/cyan] "
+                        f"from [magenta]{escape(str(largest_src))}[/magenta]: [red]{type(e).__name__}: {escape(str(e))}[/red]"
+                    )
 
         return faces
+
+    def _make_face_thumbnail(self, face, person, photo, original_src, largest_src, output_path, external_path):
+        """Crop the face out of the largest resized image and return the thumbnail's URL."""
+        with Image.open(largest_src) as im:
+            face_size = face.geometry.w, face.geometry.h
+            face_position = face.geometry.x, face.geometry.y
+            # Named after the photo slug like the other generated images, never the original file name.
+            # The face_ prefix keeps a person called "Original" or "600x400" from hitting another copy.
+            new_face_photo = os.path.join(
+                output_path,
+                "face_%s_%s%s" % (person.slug, os.path.basename(photo.slug), extract_extension(original_src)),
+            )
+            box = calculate_face_crop_dimensions(im.size, face_size, face_position)
+            im.crop(box).save(new_face_photo)
+        self.thumbnail_files.add(new_face_photo)
+        return "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
 
     def extract_faces(self, photo_path):
         """Extract face tags from image XMP metadata (MWG format).
@@ -293,11 +318,17 @@ class People:
                                 y = area.get("starea:y") or area.get("y") or ""
 
                                 # Only add if we have valid coordinates and haven't seen this face before
-                                if w and h and x and y:
-                                    face_key = (name, x, y)
-                                    if face_key not in seen_faces:
-                                        seen_faces.add(face_key)
-                                        faces.append(Face(name=name, geometry=FaceGeometry(w=w, h=h, x=x, y=y)))
+                                if not _is_valid_face_area(w, h, x, y):
+                                    print(
+                                        f"[yellow]Ignoring face area[/yellow] of [cyan]{escape(name)}[/cyan] in "
+                                        f"[magenta]{escape(str(photo_path))}[/magenta]: "
+                                        f"w={escape(str(w))} h={escape(str(h))} x={escape(str(x))} y={escape(str(y))}"
+                                    )
+                                    continue
+                                face_key = (name, x, y)
+                                if face_key not in seen_faces:
+                                    seen_faces.add(face_key)
+                                    faces.append(Face(name=name, geometry=FaceGeometry(w=w, h=h, x=x, y=y)))
                 except Exception:
                     # One bad packet must not break face detection for the photo
                     continue
@@ -948,7 +979,14 @@ class Albums:
             print(f"Detecting Faces in [green]{album_obj.name}[/green]...")
             for _, photo_obj, face_jobs in album_results:
                 for original_photo, largest_src, output_path, face_external_path in face_jobs:
-                    people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
+                    try:
+                        people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
+                    except Exception as e:
+                        # The photo stays in the album; only its face tags are lost
+                        print(
+                            f"[yellow]Face detection failed[/yellow] for [magenta]{escape(str(original_photo))}[/magenta]: "
+                            f"[red]{type(e).__name__}: {escape(str(e))}[/red]"
+                        )
 
             for _, photo_obj, _ in album_results:
                 if photo_obj is not None:

@@ -201,6 +201,77 @@ class TestFaceTags:
 
         assert People.instance().extract_faces(path) == []
 
+    @pytest.mark.parametrize(
+        "area",
+        [
+            'stArea:x="abc" stArea:y="0.5" stArea:w="0.2" stArea:h="0.3"',
+            'stArea:x="0.5" stArea:y="0.5" stArea:w="-0.2" stArea:h="0.3"',
+            'stArea:x="0.5" stArea:y="0.5" stArea:w="0" stArea:h="0.3"',
+            'stArea:x="1.5" stArea:y="0.5" stArea:w="0.2" stArea:h="0.3"',
+            'stArea:x="nan" stArea:y="0.5" stArea:w="0.2" stArea:h="0.3"',
+            'stArea:x="0.5" stArea:y="0.5" stArea:w="inf" stArea:h="0.3"',
+            'stArea:x="0.5" stArea:y="0.5" stArea:w="0.2" stArea:h="2"',
+        ],
+    )
+    def test_face_with_invalid_geometry_is_dropped(self, tmp_path, area):
+        xmp = (
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF>'
+            f'<rdf:Description mwg-rs:type="Face" mwg-rs:name="Bad"><mwg-rs:Area {area}/></rdf:Description>'
+            '<rdf:Description mwg-rs:type="Face" mwg-rs:name="Jane">'
+            '<mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="0.2" stArea:h="0.3"/></rdf:Description>'
+            "</rdf:RDF></x:xmpmeta>"
+        ).encode()
+        path = save_with_xmp(tmp_path / "face.jpg", xmp)
+
+        faces = People.instance().extract_faces(path)
+
+        assert [f.name for f in faces] == ["Jane"]
+
+    def test_dropped_face_is_reported_with_the_photo_and_values(self, tmp_path, capsys):
+        xmp = (
+            b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF>'
+            b'<rdf:Description mwg-rs:type="Face" mwg-rs:name="Bad">'
+            b'<mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="1.0001" stArea:h="0.3"/>'
+            b"</rdf:Description></rdf:RDF></x:xmpmeta>"
+        )
+        path = save_with_xmp(tmp_path / "face.jpg", xmp)
+
+        assert People.instance().extract_faces(path) == []
+
+        out = capsys.readouterr().out
+        assert "Ignoring face area" in out
+        assert "Bad" in out
+        assert "face.jpg" in out
+        assert "1.0001" in out
+
+    def test_names_that_look_like_markup_do_not_stop_detection(self, tmp_path, capsys):
+        # rich reads "[/x]" in a message as a closing tag and raises if the text is not escaped
+        init_config()
+        xmp = FACE_XMP.replace(b'mwg-rs:name="Jane"', b'mwg-rs:name="Jane [/x]"')
+        photo_path = save_with_xmp(tmp_path / "face.jpg", xmp)
+        photo, out = process(tmp_path, photo_path)
+        people = People.instance()
+
+        # The resized image is missing, so this also covers the thumbnail warning
+        faces = people.detect_faces(photo, photo_path, str(out / "missing.jpg"), str(out), "/ext")
+
+        assert [f.name for f in faces] == ["Jane [/x]"]
+        assert "Jane [/x]" in capsys.readouterr().out
+
+    def test_face_thumbnail_that_cannot_be_made_does_not_stop_detection(self, tmp_path, capsys):
+        init_config()
+        photo_path = save_with_xmp(tmp_path / "face.jpg", FACE_XMP)
+        photo, out = process(tmp_path, photo_path)
+        people = People.instance()
+
+        # The resized image to crop from is missing, as if it failed to write
+        faces = people.detect_faces(photo, photo_path, str(out / "missing.jpg"), str(out), "/ext")
+
+        assert [f.name for f in faces] == ["Jane"]
+        assert [face["name"] for face in photo.faces] == ["Jane"]
+        assert people.people["Jane"].src is None
+        assert "Could not make a face thumbnail" in capsys.readouterr().out
+
     def test_gif_has_no_faces_and_no_error(self, tmp_path):
         init_config()
         photo, out = process(tmp_path, save_image(tmp_path / "img.gif"))
