@@ -1287,9 +1287,9 @@ class Collection extends Component {
                       ref={(imgEl) => {
                         // Attach native event listeners directly to bypass React/Swiper
                         if (imgEl && this.state.zoomLevel > 1.0 && isCurrent) {
-                          // Remove old listeners if they exist
+                          // Remove the old listener if there is one (options must match the add)
                           if (imgEl._panHandler) {
-                            imgEl.removeEventListener('pointerdown', imgEl._panHandler);
+                            imgEl.removeEventListener('pointerdown', imgEl._panHandler, { capture: true });
                           }
                           // Create new handler
                           imgEl._panHandler = (e) => {
