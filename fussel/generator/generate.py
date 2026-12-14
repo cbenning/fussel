@@ -136,6 +136,18 @@ def _region_field(element, field):
     return value.strip()
 
 
+def _format_exposure(seconds):
+    """Show a shutter speed the way cameras do: 1/250s for fast ones, 0.8s for slow ones."""
+    if seconds <= 0:
+        return None
+    if seconds < 1:
+        # A fraction of a second only reads as 1/N when N is a whole number, so 0.8s is not "1/1s"
+        denominator = round(1 / seconds)
+        if denominator >= 2 and abs(1 / seconds - denominator) <= 0.03 * denominator:
+            return f"1/{denominator}s"
+    return f"{seconds:.1f}s"
+
+
 def _parse_xmp_date(value):
     """Parse an XMP date string to ISO format, or return None."""
     value = str(value).strip().replace("Z", "+00:00")
@@ -501,11 +513,9 @@ class Photo:
                 exp = exif.get(Base.ExposureTime)
                 if exp is not None:
                     try:
-                        f = float(exp)
-                        if 0 < f < 1:
-                            shot["exposure"] = f"1/{round(1 / f)}s"
-                        elif f >= 1:
-                            shot["exposure"] = f"{f:.1f}s"
+                        exposure = _format_exposure(float(exp))
+                        if exposure:
+                            shot["exposure"] = exposure
                     except Exception:
                         pass
 
