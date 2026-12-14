@@ -8,6 +8,20 @@ import tempfile
 import pytest
 import yaml
 
+from fussel.generator.generate import Albums, Config, People, Photos, Site
+
+SINGLETONS = (Config, Albums, People, Site, Photos)
+
+
+@pytest.fixture(autouse=True)
+def reset_singletons():
+    """Give every test fresh Config, Albums, People, Site and Photos singletons."""
+    for cls in SINGLETONS:
+        cls._instance = None
+    yield
+    for cls in SINGLETONS:
+        cls._instance = None
+
 
 @pytest.fixture
 def temp_dir():
@@ -17,12 +31,12 @@ def temp_dir():
 
 
 @pytest.fixture
-def sample_config_dict():
+def sample_config_dict(tmp_path):
     """Sample configuration dictionary for testing."""
     return {
         "gallery": {
-            "input_path": "/tmp/test_input",
-            "output_path": "/tmp/test_output",
+            "input_path": str(tmp_path / "test_input"),
+            "output_path": str(tmp_path / "test_output"),
             "people": {"enable": True},
             "watermark": {"enable": True, "path": "web/src/images/fussel-watermark.png", "size_ratio": 0.3},
             "albums": {"recursive": True, "recursive_name_pattern": "{parent_album} > {album}"},
