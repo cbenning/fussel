@@ -424,13 +424,18 @@ make lint    # Check Python formatting without changes
 ```
 fussel/
 ├── fussel/              # Main Python package
+│   ├── fussel.py        # The `fussel` command
 │   ├── generator/       # Gallery generation logic
 │   └── web/             # Vite/React frontend
 │       ├── src/
 │       │   └── component/  # React components + tests
 │       └── vite.config.mjs
 ├── tests/               # Python test suite
-├── docker/              # Docker configuration
+├── docker/              # Docker image: Dockerfile, config template, start-up scripts
+├── docker-compose.yml   # Docker Compose setup
+├── scripts/             # Release and smoke-test scripts
+├── resources/           # Editable sources of the logo and watermark
+├── serve.py             # Local preview server (`make serve`)
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
