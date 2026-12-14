@@ -704,8 +704,10 @@ class Collection extends Component {
 
     e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    
+    // Called with native events (the image's capture listener) and React
+    // SyntheticEvents (onPointerDown/onMouseDown), which lack this method.
+    (e.nativeEvent || e).stopImmediatePropagation();
+
     // Disable Swiper interactions when panning
     if (this.swiperRef) {
       this.swiperRef.allowTouchMove = false;
