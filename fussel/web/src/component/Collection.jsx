@@ -209,7 +209,7 @@ class Collection extends Component {
     const savedShowFaceTags = readSetting('fussel_showFaceTags') === 'true';
     const savedShowPhotoInfo = readSetting('fussel_showPhotoInfo') === 'true';
     this.state = {
-      viewerIsOpen: true ? this.props.params.image != undefined : false,
+      viewerIsOpen: this.props.params.image != undefined,
       currentPhotoIndex: 0,
       showPhotoInfo: savedShowPhotoInfo,
       showFaceTags: savedShowFaceTags,
@@ -237,11 +237,11 @@ class Collection extends Component {
   }
 
   modalStateTracker = (event) => {
-    var newPath = event.newURL.split("#", 2)
+    const newPath = event.newURL.split("#", 2)
     if (newPath.length < 2) {
       return
     }
-    var oldPath = event.oldURL.split("#", 2)
+    const oldPath = event.oldURL.split("#", 2)
     if (oldPath.length < 2) {
       return
     }
@@ -251,12 +251,9 @@ class Collection extends Component {
     
     // For photos view, there's no collection name - URL is /collections/photos
     // For albums/people, URL is /collections/{type}/{collection}
-    var closedModalUrl;
-    if (collectionType === 'photos') {
-      closedModalUrl = "/collections/photos";
-    } else {
-      closedModalUrl = `/collections/${collectionType}/${collection}`;
-    }
+    const closedModalUrl = collectionType === 'photos'
+      ? "/collections/photos"
+      : `/collections/${collectionType}/${collection}`;
 
     if (this.state.viewerIsOpen) {
       if (
@@ -342,7 +339,7 @@ class Collection extends Component {
   };
 
   title = (collectionType) => {
-    var titleStr = "Unknown"
+    let titleStr = "Unknown"
     if (collectionType == "albums") {
       titleStr = "Albums"
     }
