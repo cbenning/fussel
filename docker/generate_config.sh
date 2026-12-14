@@ -13,7 +13,7 @@ fail() {
     exit 1
 }
 
-for var in OVERWRITE EXIF_TRANSPOSE EXIF_GPS ALLOW_DOWNLOAD RECURSIVE FACE_TAG_ENABLE WATERMARK_ENABLE; do
+for var in OVERWRITE EXIF_GPS ALLOW_DOWNLOAD RECURSIVE FACE_TAG_ENABLE WATERMARK_ENABLE; do
     # The words YAML reads as a boolean, in any case, as before this check existed
     case "${!var,,}" in
         "" | true | false | yes | no | on | off) ;;
@@ -43,7 +43,6 @@ jinja2 \
     -D INPUT_PATH="${INPUT_PATH}" \
     -D OUTPUT_PATH="${OUTPUT_PATH}" \
     -D OVERWRITE="${OVERWRITE}" \
-    -D EXIF_TRANSPOSE="${EXIF_TRANSPOSE}" \
     -D ALLOW_DOWNLOAD="${ALLOW_DOWNLOAD}" \
     -D EXIF_GPS="${EXIF_GPS}" \
     -D RECURSIVE="${RECURSIVE}" \

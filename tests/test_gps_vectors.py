@@ -271,9 +271,8 @@ def assert_clean(path, needles):
 
 
 @pytest.mark.parametrize("name", VECTORS)
-@pytest.mark.parametrize("exif_transpose", [False, True])
-def test_no_published_file_carries_the_location(tmp_path, name, exif_transpose):
-    init_config(**{"gallery.exif_transpose": exif_transpose, "gallery.watermark.enable": False})
+def test_no_published_file_carries_the_location(tmp_path, name):
+    init_config(**{"gallery.watermark.enable": False})
     filename, data, needles = VECTORS[name]
     source = tmp_path / filename
     source.write_bytes(data)

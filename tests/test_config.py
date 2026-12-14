@@ -69,7 +69,6 @@ class TestConfigInitialization:
                 "gallery.albums.recursive_name_pattern": "{parent} - {album}",
                 "gallery.overwrite": True,
                 "gallery.parallel_tasks": 4,
-                "gallery.exif_transpose": True,
                 "site.http_root": "/gallery/",
                 "site.title": "My Gallery",
             }.get(key, default)
@@ -88,7 +87,6 @@ class TestConfigInitialization:
         assert instance.recursive_albums_name_pattern == "{parent} - {album}"
         assert instance.overwrite is True
         assert instance.parallel_tasks == 4
-        assert instance.exif_transpose is True
         assert instance.http_root == "/gallery/"
         assert instance.site_name == "My Gallery"
 
@@ -111,7 +109,6 @@ class TestConfigInitialization:
         assert instance.watermark_ratio == DEFAULT_WATERMARK_SIZE_RATIO  # Default
         assert instance.recursive_albums is True  # Default
         assert instance.overwrite is False  # Default
-        assert instance.exif_transpose is False  # Default
         assert instance.http_root == "/"  # Default
 
     def test_type_conversions(self):
@@ -314,7 +311,6 @@ BOOL_KEYS = {
     "gallery.watermark.enable": "watermark_enabled",
     "gallery.albums.recursive": "recursive_albums",
     "gallery.overwrite": "overwrite",
-    "gallery.exif_transpose": "exif_transpose",
     "gallery.allow_download": "allow_download",
 }
 

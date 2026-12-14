@@ -71,7 +71,6 @@ def test_defaults_when_nothing_is_set():
     for var, expected in DEFAULTS.items():
         assert lookup(config, STRING_VARS[var]) == expected, var
     assert config["gallery"]["overwrite"] is False
-    assert config["gallery"]["exif_transpose"] is False
     assert config["gallery"]["exif"]["gps"] is False
     assert config["gallery"]["parallel_tasks"] == 1
     assert config["gallery"]["albums"]["recursive"] is True
@@ -83,7 +82,6 @@ def test_defaults_when_nothing_is_set():
 def test_non_string_values_keep_their_type():
     config = render(
         OVERWRITE="True",
-        EXIF_TRANSPOSE="True",
         ALLOW_DOWNLOAD="False",
         EXIF_GPS="True",
         RECURSIVE="False",
@@ -94,7 +92,6 @@ def test_non_string_values_keep_their_type():
     )
 
     assert config["gallery"]["overwrite"] is True
-    assert config["gallery"]["exif_transpose"] is True
     assert config["gallery"]["allow_download"] is False
     assert config["gallery"]["exif"]["gps"] is True
     assert config["gallery"]["albums"]["recursive"] is False
@@ -179,7 +176,6 @@ def render_error(**env):
 
 BOOL_VARS = {
     "OVERWRITE": ("gallery", "overwrite"),
-    "EXIF_TRANSPOSE": ("gallery", "exif_transpose"),
     "ALLOW_DOWNLOAD": ("gallery", "allow_download"),
     "RECURSIVE": ("gallery", "albums", "recursive"),
     "FACE_TAG_ENABLE": ("gallery", "people", "enable"),

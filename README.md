@@ -17,7 +17,7 @@
 - 🎨 **Watermarking** - Add watermarks to protect your photos
 - 📱 **Mobile Friendly** - Responsive design that works on all devices
 - 🌙 **Dark Mode** - Automatic dark mode support
-- 🔄 **EXIF Transpose** - Uses EXIF data to automatically rotate photos
+- 🔄 **Upright photos** - Resized copies are rotated by the photo's EXIF orientation
 - 🔗 **Clean URLs** - Predictable slug-based URLs for easy sharing
 - ⚡ **Fast Generation** - Parallel processing for quick builds
 - ⬇️ **Download Control** - Optionally allow/prevent original photo downloads
@@ -206,7 +206,7 @@ JPEG is the primary tested format. Other formats are processed, but features tha
 | Face tags (XMP) and People galleries | Yes | Yes (if XMP embedded) | No (skipped) | Yes (if XMP embedded) | Yes (if XMP embedded) |
 | EXIF info panel | Yes | Partial (only if EXIF embedded) | No | Partial (only if EXIF embedded) | Partial (only if EXIF embedded) |
 | Capture date | Yes (EXIF, then XMP) | Yes (EXIF, then XMP, else file modified time) | No (file modified time) | Yes (EXIF, then XMP, else file modified time) | Yes (EXIF, then XMP, else file modified time) |
-| EXIF transpose | Yes | Partial (only if EXIF orientation present) | No | Partial (only if EXIF orientation present) | Partial (only if EXIF orientation present) |
+| Upright by EXIF orientation | Yes | Partial (only if EXIF orientation present) | No | Partial (only if EXIF orientation present) | Partial (only if EXIF orientation present) |
 | Watermark | Yes | Yes | Yes | Yes | Yes |
 
 **What happens when a feature is unsupported:**
@@ -228,7 +228,6 @@ gallery:
   output_path: "site/"               # Where to generate the site
   overwrite: False                   # Force rebuild all photos
   parallel_tasks: 4                  # Parallel processing workers
-  exif_transpose: False              # Use EXIF rotation data
   allow_download: True               # Allow downloading original photos
   exif:
     gps: False                       # Publish GPS location (info panel and downloaded originals)
@@ -305,7 +304,6 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `OUTPUT_PATH` - Path to output directory (inside container)
 - `PARALLEL_TASKS` - Number of parallel workers (default: 1)
 - `OVERWRITE` - Force rebuild of all photos (default: False)
-- `EXIF_TRANSPOSE` - Use EXIF data for rotation (default: False)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
 - `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
 - `FACE_TAG_ENABLE` - Enable face detection (default: True)
@@ -327,7 +325,6 @@ docker run \
   -e OUTPUT_PATH="/output" \
   -e PARALLEL_TASKS="4" \
   -e OVERWRITE="False" \
-  -e EXIF_TRANSPOSE="False" \
   -e ALLOW_DOWNLOAD="True" \
   -e EXIF_GPS="False" \
   -e RECURSIVE="True" \
@@ -437,6 +434,12 @@ fussel/
 ├── config.yml           # Your configuration (not in git)
 └── sample_config.yml    # Configuration template
 ```
+
+## ⬆️ Upgrading: resized photos are always rotated upright
+
+Earlier versions saved resized copies without the EXIF orientation tag and rotated them only with `gallery.exif_transpose: True`, which was off by default. Photos from phones, which are stored sideways with an orientation tag, then showed up sideways in the gallery. Fussel now always rotates the resized copies by the tag, and the `exif_transpose` setting (Docker: `EXIF_TRANSPOSE`) no longer exists. A leftover setting in your config is ignored. The original files you offer for download are not changed.
+
+Copies of photos rotated by a quarter turn (orientations 5 to 8, which most phone portraits use) get new file names, so they are generated again on the next run, and the old sideways files stay in the output folder. Copies of photos that are flipped or turned half a circle (orientations 2 to 4) keep their names, so run once with `overwrite: True` (Docker: `OVERWRITE=True`) to replace them.
 
 ## ⬆️ Upgrading: GPS location is now off by default
 

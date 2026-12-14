@@ -41,7 +41,6 @@ def sample_config_dict(tmp_path):
             "watermark": {"enable": True, "path": "web/src/images/fussel-watermark.png", "size_ratio": 0.3},
             "albums": {"recursive": True, "recursive_name_pattern": "{parent_album} > {album}"},
             "overwrite": False,
-            "exif_transpose": False,
             "parallel_tasks": 2,
         },
         "site": {"title": "Test Gallery", "http_root": "/"},

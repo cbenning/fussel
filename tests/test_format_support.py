@@ -44,7 +44,6 @@ def init_config(**overrides):
         "gallery.photo_sizes": [[50, 50]],
         "gallery.watermark.enable": False,
         "gallery.people.enable": True,
-        "gallery.exif_transpose": False,
         "gallery.overwrite": False,
     }
     values.update(overrides)
@@ -402,19 +401,48 @@ class TestExifAndDate:
         assert Photo._extract_exif(path) == {}
 
 
-class TestExifTranspose:
+class TestExifOrientation:
     @pytest.mark.parametrize("ext", EXIF_FORMATS)
     def test_orientation_swaps_dimensions(self, tmp_path, ext):
-        init_config(**{"gallery.exif_transpose": True})
+        init_config()
         photo, _ = process(tmp_path, save_image(tmp_path / f"img{ext}", exif=make_exif(orientation=6)))
 
         assert (photo.width, photo.height) == (SIZE[1], SIZE[0])
 
     def test_gif_keeps_dimensions(self, tmp_path):
-        init_config(**{"gallery.exif_transpose": True})
+        init_config()
         photo, _ = process(tmp_path, save_image(tmp_path / "img.gif"))
 
         assert (photo.width, photo.height) == SIZE
+
+    # How each EXIF orientation value turns the stored pixels into the upright picture (EXIF spec, JEITA CP-3451)
+    UPRIGHT = {
+        1: None,
+        2: Image.Transpose.FLIP_LEFT_RIGHT,
+        3: Image.Transpose.ROTATE_180,
+        4: Image.Transpose.FLIP_TOP_BOTTOM,
+        5: Image.Transpose.TRANSPOSE,
+        6: Image.Transpose.ROTATE_270,  # the picture is stored turned a quarter circle anticlockwise
+        7: Image.Transpose.TRANSVERSE,
+        8: Image.Transpose.ROTATE_90,
+    }
+
+    @pytest.mark.parametrize("orientation", sorted(UPRIGHT))
+    def test_resized_copy_is_upright_without_the_tag(self, tmp_path, orientation):
+        init_config()
+        # Every pixel has its own colour, so any wrong turn or flip shows
+        stored = Image.new("RGB", (6, 4))
+        stored.putdata([(10 * x + 1, 20 * y + 1, 7) for y in range(4) for x in range(6)])
+        path = tmp_path / "img.png"
+        stored.save(path, exif=make_exif(orientation=orientation))
+
+        photo, out = process(tmp_path, str(path))
+
+        expected = stored if self.UPRIGHT[orientation] is None else stored.transpose(self.UPRIGHT[orientation])
+        with Image.open(out / resized_files(out)[0]) as resized:
+            assert resized.convert("RGB").tobytes() == expected.tobytes()
+            assert resized.getexif().get(274) is None
+        assert (photo.width, photo.height) == expected.size
 
 
 class TestWatermark:
