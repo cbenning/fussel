@@ -21,6 +21,7 @@ from fussel.generator.util import (
     is_supported_album,
     is_supported_photo,
     pick_album_thumbnail,
+    quote_url,
 )
 
 
@@ -387,6 +388,18 @@ class TestCalculateFaceCropDimensions:
         assert 0.8 < calculated_ratio < 2.0  # Reasonable range after processing
 
 
+class TestTinyFaceCrop:
+    @pytest.mark.parametrize("face_size", [("0.001", "0.001"), ("0.002", "0.0005"), ("0.0001", "0.05")])
+    def test_tiny_face_gives_a_face_shaped_crop(self, face_size):
+        # A face box under a few pixels used to produce a full-width strip 1 px high
+        left, top, right, bottom = calculate_face_crop_dimensions((1000, 1000), face_size, ("0.5", "0.5"))
+
+        width, height = right - left, bottom - top
+        assert width >= 16 and height >= 16
+        assert 0.5 <= width / height <= 2
+        assert left <= 500 <= right and top <= 500 <= bottom
+
+
 class TestApplyWatermark:
     """Tests for apply_watermark function."""
 
@@ -495,3 +508,23 @@ class TestPickAlbumThumbnail:
 
         result = pick_album_thumbnail(album_photos)
         assert result is None
+
+
+class TestQuoteUrl:
+    """URLs built from site.http_root keep their scheme and host unencoded (#233)."""
+
+    @pytest.mark.parametrize(
+        "url,expected",
+        [
+            ("/static/_gallery/albums/trip", "/static/_gallery/albums/trip"),
+            ("/my album/static", "/my%20album/static"),
+            ("https://example.com/my/album/static", "https://example.com/my/album/static"),
+            ("http://example.com:8080/a b#c", "http://example.com:8080/a%20b%23c"),
+            ("//cdn.example.com/x y", "//cdn.example.com/x%20y"),
+            ("static/_gallery", "static/_gallery"),
+            ("/gallery//static", "/gallery/static"),
+            ("https://example.com//my//album/static", "https://example.com/my/album/static"),
+        ],
+    )
+    def test_quotes_only_the_path(self, url, expected):
+        assert quote_url(url) == expected

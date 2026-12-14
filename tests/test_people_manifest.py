@@ -70,6 +70,16 @@ class TestBuildPeopleManifest:
         assert entry["photos"][0]["thumb"] == "static/_gallery/albums/trip/500x500_beach.jpg"
         assert entry["photos"][0]["src"] == "static/_gallery/albums/trip/1600x1600_beach.jpg"
 
+    def test_paths_from_a_full_url_http_root_are_relative(self):
+        root = "https://example.com/my/album/static/_gallery/albums/trip"
+        photo = make_photo("beach", "2020-07-01", root=root)
+        person = make_person("Ada", "ada", [photo], src=root + "/ada_beach.jpg")
+
+        entry = build_people_manifest({"Ada": person})["people"][0]
+
+        assert entry["thumb"] == "static/_gallery/albums/trip/ada_beach.jpg"
+        assert entry["photos"][0]["src"] == "static/_gallery/albums/trip/1600x1600_beach.jpg"
+
     def test_lists_newest_photos_first_and_caps_them_but_counts_all(self):
         photos = [make_photo("p%d" % n, "2020-01-0%dT00:00:00" % n) for n in range(1, 6)]
         photos.append(make_photo("undated", None))

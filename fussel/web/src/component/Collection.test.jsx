@@ -5,6 +5,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';
+import { albums_data } from '../gallery.js';
 
 // Mock data imports
 vi.mock('../gallery.js', () => ({
@@ -17,20 +18,24 @@ vi.mock('../gallery.js', () => ({
           name: 'Beach Photo',
           slug: 'beach-photo',
           src: '/path/to/beach.jpg',
-          srcSet: { '(500, 500)w': '/path/to/beach-500.jpg' }
+          originalSrc: '/path/to/original_beach.jpg',
+          // Built with custom gallery.photo_sizes, so there is no 500px size
+          thumb: '/path/to/beach-320.jpg',
+          srcSet: { '320w': '/path/to/beach-320.jpg', '1200w': '/path/to/beach.jpg' }
         },
         {
           name: 'Mountain Photo',
           slug: 'mountain-photo',
           src: '/path/to/mountain.jpg',
-          srcSet: { '(500, 500)w': '/path/to/mountain-500.jpg' }
+          thumb: '/path/to/mountain-500.jpg'
+          // No srcSet: the grid must not depend on it
         }
       ]
     }
   },
   people_data: {},
   photos_data: [],
-  site_data: {}
+  site_data: { allow_download: true }
 }));
 
 // Mock Swiper
@@ -88,11 +93,17 @@ vi.mock('./withRouter', () => ({
 }));
 
 describe('Collection', () => {
+  const originalLocation = window.location;
+
   beforeEach(() => {
     mockNavigate.mockClear();
     // Reset window.location.hash
     delete window.location;
     window.location = { hash: '' };
+  });
+
+  afterEach(() => {
+    window.location = originalLocation;
   });
 
   it('should render collection title', () => {
@@ -126,10 +137,21 @@ describe('Collection', () => {
 
     const beachImage = screen.getByAltText('Beach Photo');
     expect(beachImage).toBeInTheDocument();
-    expect(beachImage).toHaveAttribute('src', '/path/to/beach-500.jpg');
+    expect(beachImage).toHaveAttribute('src', '/path/to/beach-320.jpg');
 
     const mountainImage = screen.getByAltText('Mountain Photo');
     expect(mountainImage).toBeInTheDocument();
+  });
+
+  it('uses the thumb field for grid thumbnails whatever the photo sizes', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByAltText('Beach Photo')).toHaveAttribute('src', '/path/to/beach-320.jpg');
+    expect(screen.getByAltText('Mountain Photo')).toHaveAttribute('src', '/path/to/mountain-500.jpg');
   });
 
   it('should open modal when photo is clicked', () => {
@@ -195,6 +217,35 @@ describe('Collection', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/collections/albums/vacation-2024');
   });
 
+  it('shows the download button for a photo with an original', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByTitle('Download original photo')).toBeInTheDocument();
+  });
+
+  it('hides the download button when the photo has no original', () => {
+    // The generator leaves originalSrc out when gallery.allow_download is False
+    const beach = albums_data['vacation-2024'].photos[0];
+    const originalSrc = beach.originalSrc;
+    delete beach.originalSrc;
+    try {
+      render(
+        <HashRouter>
+          <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+        </HashRouter>
+      );
+
+      expect(screen.getByTestId('modal')).toBeInTheDocument();
+      expect(screen.queryByTitle('Download original photo')).not.toBeInTheDocument();
+    } finally {
+      beach.originalSrc = originalSrc;
+    }
+  });
+
   it('should render title for albums collection type', () => {
     const { container } = render(
       <HashRouter>
@@ -215,7 +266,7 @@ describe('Collection', () => {
     );
 
     // People title should appear in breadcrumb
-    const peopleLink = screen.queryByText('People');
-    // Note: This test depends on the actual data structure
+    const peopleLink = screen.getByText('People');
+    expect(peopleLink.closest('a')).toHaveAttribute('href', '#/collections/people');
   });
 });
