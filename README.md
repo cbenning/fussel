@@ -302,7 +302,7 @@ See `docker/template_config.yml` for all available configuration options. Key va
 
 - `INPUT_PATH` - Path to input photos (inside container)
 - `OUTPUT_PATH` - Path to output directory (inside container)
-- `PARALLEL_TASKS` - Number of parallel workers (default: 1)
+- `PARALLEL_TASKS` - Number of parallel workers (default: 1; the supplied `docker-compose.yml` sets 4)
 - `OVERWRITE` - Force rebuild of all photos (default: False)
 - `ALLOW_DOWNLOAD` - Allow downloading original photos (default: True)
 - `EXIF_GPS` - Publish GPS location in the info panel and downloaded originals (default: False)
