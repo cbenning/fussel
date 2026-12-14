@@ -238,6 +238,7 @@ class People:
 
         # Store face data on the photo object
         photo.faces = []
+        listed_people = set()  # a person tagged more than once in a photo lists the photo only once
         for face in faces:
             print(f" ------> Found: [cyan]{escape(face.name)}[/cyan]")
 
@@ -247,7 +248,9 @@ class People:
                 self.people[face.name] = Person(face.name, unique_person_slug)
 
             person = self.people[face.name]
-            person.photos.append(photo)
+            if face.name not in listed_people:
+                listed_people.add(face.name)
+                person.photos.append(photo)
 
             # Store face data (name + slug + geometry) on photo
             photo.faces.append(

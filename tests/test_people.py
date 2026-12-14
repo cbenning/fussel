@@ -145,6 +145,25 @@ class TestPeopleDetectFaces:
         # find_unique_slug should not be called for existing person
         mock_find_slug.assert_not_called()
 
+    @patch("fussel.generator.generate.People.extract_faces")
+    def test_person_tagged_twice_in_one_photo_lists_the_photo_once(self, mock_extract):
+        """Two face boxes for the same person are both kept on the photo, but the person gets the photo once."""
+        people = People.instance()
+        person = Person(name="John Doe", slug="john-doe")
+        person.src = "/path/to/thumbnail.jpg"
+        people.people["John Doe"] = person
+        mock_extract.return_value = [
+            Face(name="John Doe", geometry=FaceGeometry(w="0.2", h="0.3", x="0.2", y="0.5")),
+            Face(name="John Doe", geometry=FaceGeometry(w="0.2", h="0.3", x="0.7", y="0.5")),
+        ]
+        photo = Mock()
+        photo.faces = []
+
+        people.detect_faces(photo, "/path/original.jpg", "/path/largest.jpg", "/output", "/external")
+
+        assert person.photos == [photo]
+        assert len(photo.faces) == 2
+
 
 class TestFaceThumbnailUrl:
     """The face crop is named after the photo slug and its URL is quoted (#243)."""
