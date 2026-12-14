@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 from PIL import Image, features
+from PIL.ExifTags import IFD, Base
 from PIL.PngImagePlugin import PngInfo
 
 from fussel.generator import generate
@@ -356,6 +357,21 @@ class TestExifAndDate:
         path = save_image(tmp_path / "img.jpg", exif=exif)
 
         assert Photo._extract_exif(path)["shot"]["exposure"] == expected
+
+    def test_exposure_time_too_close_to_zero_keeps_the_other_shot_settings(self):
+        """1 / 1e-320 overflows, which must only drop the exposure, not the rest of the photo's EXIF."""
+
+        class FakeExif(dict):
+            def get_ifd(self, ifd):
+                return {Base.ExposureTime: 1e-320, Base.FNumber: 2.8} if ifd == IFD.Exif else {}
+
+        class FakeImage:
+            def getexif(self):
+                return FakeExif({Base.Make: "TestMake"})
+
+        info = Photo._extract_exif("unused.jpg", FakeImage())
+
+        assert info == {"camera": {"make": "TestMake"}, "shot": {"aperture": "f/2.8"}}
 
     @pytest.mark.parametrize("ext", EXIF_FORMATS)
     def test_every_exif_field_is_extracted(self, tmp_path, ext):
