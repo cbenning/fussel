@@ -40,7 +40,10 @@ done
 ls "$WORK/site/assets"/*.js > /dev/null || { echo "smoke test failed: no web app bundle" >&2; exit 1; }
 grep -q '"Trip"' "$WORK/site/static/_gallery/data/albums.json" \
   || { echo "smoke test failed: album missing from albums.json" >&2; exit 1; }
-ls "$WORK/site/static/_gallery/albums/trip/"*one-jpg.jpg > /dev/null \
-  || { echo "smoke test failed: no resized photos" >&2; exit 1; }
+# A resized copy is named <width>x<height>_<photo>; the copied original ("original_one-jpg.jpg") does not count
+for photo in one two; do
+  ls "$WORK/site/static/_gallery/albums/trip/"[0-9]*x[0-9]*_"$photo"-jpg.jpg > /dev/null 2>&1 \
+    || { echo "smoke test failed: no resized copy of $photo.jpg" >&2; exit 1; }
+done
 
 echo "smoke test passed: $IMAGE"

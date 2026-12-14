@@ -1,9 +1,14 @@
 import os
+import re
+from urllib.parse import quote
 
 from PIL import Image
 from slugify import slugify
 
 from .config import Config
+
+# Smallest face box, in pixels, used when cropping a person's thumbnail
+MIN_FACE_SIDE = 16
 
 
 def is_supported_album(path):
@@ -18,6 +23,22 @@ def extract_extension(path):
 def is_supported_photo(path):
     ext = extract_extension(path)
     return ext in Config.instance().supported_extensions
+
+
+# "https://host:port" or "//host" at the start of a URL
+URL_ORIGIN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//[^/]*")
+
+
+def quote_url(url):
+    """URL-encode a URL built from site.http_root.
+
+    http_root may be a path ("/my/album/") or a full URL ("https://example.com/my/album/"). The
+    scheme and host are kept as they are and only the path after them is encoded.
+    """
+    match = URL_ORIGIN.match(url)
+    origin = match.group(0) if match else ""
+    # Repeated slashes in the path would be a different key on some hosts, as normpath used to clean them up
+    return origin + quote(re.sub("/{2,}", "/", url[len(origin) :]))
 
 
 def find_unique_slug(slugs, lock, name):
@@ -114,8 +135,10 @@ def calculate_face_crop_dimensions(input_size, face_size, face_position):
 
     x = int(input_size[0] * float(face_position[0]))
     y = int(input_size[1] * float(face_position[1]))
-    w = int(input_size[0] * float(face_size[0]))
-    h = int(input_size[1] * float(face_size[1]))
+    # A face box only a few pixels across would otherwise grow into a full-width strip 1 px high
+    min_side = min(MIN_FACE_SIDE, input_size[0], input_size[1])
+    w = max(int(input_size[0] * float(face_size[0])), min_side)
+    h = max(int(input_size[1] * float(face_size[1])), min_side)
 
     left = x - int(w / 2) + 1
     right = x + int(w / 2) - 1
@@ -164,6 +187,8 @@ def apply_watermark(base_image_path, watermark_image, watermark_ratio):
     """
     with Image.open(base_image_path) as opened_image:
         image_format = opened_image.format
+        # An RGB profile still fits the RGBA result. A CMYK or greyscale profile does not, so drop it
+        icc_profile = opened_image.info.get("icc_profile") if opened_image.mode in ("RGB", "RGBA", "P") else None
         width, height = opened_image.size
         orig_watermark_width, orig_watermark_height = watermark_image.size
         watermark_width = int(width * watermark_ratio)
@@ -179,7 +204,7 @@ def apply_watermark(base_image_path, watermark_image, watermark_ratio):
     # JPEG cannot store an alpha channel
     if image_format in ("JPEG", "MPO"):
         composed = composed.convert("RGB")
-    composed.save(base_image_path, format=image_format)
+    composed.save(base_image_path, format=image_format, icc_profile=icc_profile)
 
 
 def pick_album_thumbnail(album_photos):

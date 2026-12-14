@@ -1,6 +1,7 @@
 import React from "react";
 import { Outlet, NavLink } from "react-router";
 import "./Navbar.css";
+import Icon from "./Icon";
 import logo from '../images/animal-track-transparent-2.png';
 
 export default class Navbar extends React.Component {
@@ -10,7 +11,7 @@ export default class Navbar extends React.Component {
       return (
         <NavLink className="navbar-item" to="/collections/albums">
           <span className="icon">
-            <i className="fas fa-book"></i>
+            <Icon name="book" />
           </span>
           <span className="navbar-text">
             Albums
@@ -26,7 +27,7 @@ export default class Navbar extends React.Component {
       return (
         <NavLink className="navbar-item" to="/collections/photos">
           <span className="icon">
-            <i className="fas fa-images"></i>
+            <Icon name="images" />
           </span>
           <span className="navbar-text">
             Photos
@@ -42,7 +43,7 @@ export default class Navbar extends React.Component {
       return (
         <NavLink className="navbar-item" to="/collections/people">
           <span className="icon">
-            <i className="fas fa-user-friends"></i>
+            <Icon name="user-friends" />
           </span>
           <span className="navbar-text">
             People

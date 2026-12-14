@@ -23,8 +23,18 @@ gallery:
   exif_transpose: {{ EXIF_TRANSPOSE | default('False', true) }}
 
   # Allow users to download original quality photos from the photo modal
+  # When set to False, originals are not copied into the site at all (copies left by
+  # an earlier run are deleted). Visitors can still save the resized images they are shown.
   # Default: True
   allow_download: {{ ALLOW_DOWNLOAD | default('True', true) }}
+
+  exif:
+    # Publish each photo's GPS location. When False, the location is left out of the
+    # info panel, and originals offered for download are rebuilt with only the picture,
+    # colour profile and basic camera tags (XMP, IPTC, comments and maker notes are
+    # removed). Originals that cannot be rebuilt are not offered for download.
+    # Default: False
+    gps: {{ EXIF_GPS | default('False', true) }}
 
   albums:
     # Recursively process sub-folders as albums
@@ -46,7 +56,8 @@ gallery:
     enable: {{ FACE_TAG_ENABLE | default('True', true) }}
 
   watermark:
-    # Enable placement of watermark in bottom right corner of photos.
+    # Enable placement of watermark in bottom right corner of every resized photo
+    # (thumbnails and display sizes). Original downloads are never watermarked.
     # Default: True
     enable: {{ WATERMARK_ENABLE | default('True', true) }}
 

@@ -4,15 +4,19 @@ on:
   release:
     types: [published]
   pull_request:
+  # The same check on main, because a pull request's checks do not run again when the base moves,
+  # and two pull requests that pass on their own can still produce an image that cannot start
+  push:
+    branches: [ main ]
 
 permissions:
   contents: read
 
 jobs:
-  # On pull requests: build the image without pushing it, and generate a tiny gallery with it
+  # On pull requests and on main: build the image without pushing it, and generate a tiny gallery with it
   build-and-smoke-test:
     name: Build and smoke test the image
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +34,6 @@ jobs:
           push: false
           load: true
           tags: fussel:ci
-          cache-from: type=gha
 
       - name: Generate a gallery with the image
         run: scripts/smoke_test_docker.sh fussel:ci
@@ -86,5 +89,4 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # No layer cache: a cache written by another run must not feed into a released image

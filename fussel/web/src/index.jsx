@@ -1,3 +1,6 @@
+// Bulma and its dark-mode rules come first so the app styles override them, as when they were CDN links.
+import "bulma/css/bulma.min.css";
+import "bulma-prefers-dark/css/bulma-prefers-dark.min.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./component/App";
