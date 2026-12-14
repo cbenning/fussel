@@ -55,6 +55,50 @@ XMP_DATE_FIELDS = [
     "date",
 ]
 
+EXPOSURE_PROGRAMS = {
+    0: "Not defined",
+    1: "Manual",
+    2: "Normal",
+    3: "Aperture priority",
+    4: "Shutter priority",
+    5: "Creative",
+    6: "Action",
+    7: "Portrait",
+    8: "Landscape",
+}
+METERING_MODES = {
+    0: "Unknown",
+    1: "Average",
+    2: "Center-weighted",
+    3: "Spot",
+    4: "Multi-spot",
+    5: "Multi-segment",
+    6: "Partial",
+}
+FLASH_VALUES = {
+    0x00: "No flash",
+    0x01: "Flash fired",
+    0x05: "Flash fired, no return",
+    0x07: "Flash fired, return",
+    0x09: "Flash on, compulsory",
+    0x10: "Flash off",
+    0x18: "Flash off, auto",
+    0x19: "Flash auto",
+    0x1D: "Flash auto, no return",
+    0x1F: "Flash auto, return",
+    0x20: "No flash function",
+    0x41: "Flash fired, red-eye",
+    0x45: "Flash fired, red-eye, no return",
+    0x47: "Flash fired, red-eye, return",
+}
+CAMERA_FIELDS = (
+    (Base.Make, "make"),
+    (Base.Model, "model"),
+    (Base.LensModel, "lens"),
+    (Base.Software, "software"),
+)
+RIGHTS_FIELDS = ((Base.Artist, "artist"), (Base.Copyright, "copyright"))
+
 
 def _iter_xmp_packets(im):
     """Yield each XMP packet embedded in an open image, as a str.
@@ -146,6 +190,142 @@ def _format_exposure(seconds):
         if denominator >= 2 and abs(1 / seconds - denominator) <= 0.03 * denominator:
             return f"1/{denominator}s"
     return f"{seconds:.1f}s"
+
+
+def _exif_with_sub_ifd(base_exif):
+    """All the tags of an image's EXIF as one dict. Shot settings, lens and dates are in the Exif sub-IFD."""
+    exif = dict(base_exif)
+    exif.update(base_exif.get_ifd(IFD.Exif))
+    return exif
+
+
+def _exif_text(value):
+    """A text tag without surrounding spaces, or None when it is missing, empty or not text."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _exif_number(value):
+    """A tag value as a float, or None when it is missing or not a number."""
+    try:
+        return float(value)
+    except Exception:
+        return None
+
+
+def _text_fields(exif, fields):
+    """{name: text} for each (tag, name) in fields whose tag holds text."""
+    found = {}
+    for tag_id, name in fields:
+        text = _exif_text(exif.get(tag_id))
+        if text:
+            found[name] = text
+    return found
+
+
+def _camera_info(exif):
+    return _text_fields(exif, CAMERA_FIELDS)
+
+
+def _rights_info(exif):
+    return _text_fields(exif, RIGHTS_FIELDS)
+
+
+def _shot_info(exif):
+    shot = {}
+
+    exposure_time = _exif_number(exif.get(Base.ExposureTime))
+    if exposure_time is not None:
+        try:
+            exposure = _format_exposure(exposure_time)
+        except OverflowError:  # a speed too close to zero to turn into a fraction
+            exposure = None
+        if exposure:
+            shot["exposure"] = exposure
+
+    f_number = _exif_number(exif.get(Base.FNumber))
+    if f_number is not None:
+        shot["aperture"] = f"f/{f_number:.1f}"
+
+    iso = exif.get(Base.ISOSpeedRatings)
+    if iso is not None:
+        shot["iso"] = str(iso)
+
+    focal_length = _exif_number(exif.get(Base.FocalLength))
+    if focal_length is not None:
+        shot["focal_length"] = f"{focal_length:.0f}mm"
+
+    program = exif.get(Base.ExposureProgram)
+    if program is not None:
+        shot["exposure_program"] = EXPOSURE_PROGRAMS.get(program, str(program))
+
+    bias = _exif_number(exif.get(Base.ExposureBiasValue))
+    if bias is not None:
+        shot["exposure_compensation"] = f"{bias:+.1f} EV"
+
+    metering = exif.get(Base.MeteringMode)
+    if metering is not None:
+        shot["metering_mode"] = METERING_MODES.get(metering, str(metering))
+
+    white_balance = exif.get(Base.WhiteBalance)
+    if white_balance is not None:
+        shot["white_balance"] = "Auto" if white_balance == 0 else "Manual"
+
+    flash = exif.get(Base.Flash)
+    if flash is not None:
+        shot["flash"] = FLASH_VALUES.get(flash, f"0x{flash:02x}")
+
+    return shot
+
+
+def _image_info(exif):
+    color_space = exif.get(Base.ColorSpace)
+    if color_space is None:
+        return {}
+    if color_space == 1:
+        return {"color_space": "sRGB"}
+    if color_space == 65535:
+        return {"color_space": "Uncalibrated"}
+    return {"color_space": str(color_space)}
+
+
+def _degrees(dms, ref):
+    """Degrees, minutes and seconds as signed decimal degrees: south and west are negative."""
+    decimal = float(dms[0]) + float(dms[1]) / 60 + float(dms[2]) / 3600
+    return -decimal if ref in ("S", "W") else decimal
+
+
+def _gps_info(base_exif):
+    """Latitude, longitude and altitude as text. Empty when there is no usable location."""
+    gps = {}
+    try:
+        gps_ifd = base_exif.get_ifd(IFD.GPSInfo)
+        if not gps_ifd:
+            return gps
+        lat_ref = gps_ifd.get(GPS.GPSLatitudeRef)
+        lat = gps_ifd.get(GPS.GPSLatitude)
+        lon_ref = gps_ifd.get(GPS.GPSLongitudeRef)
+        lon = gps_ifd.get(GPS.GPSLongitude)
+        alt_ref = gps_ifd.get(GPS.GPSAltitudeRef)
+        alt = gps_ifd.get(GPS.GPSAltitude)
+
+        if lat and lon and lat_ref and lon_ref:
+            lat_dec = _degrees(lat, lat_ref)
+            lon_dec = _degrees(lon, lon_ref)
+            gps["latitude"] = f"{abs(lat_dec):.6f}° {'N' if lat_dec >= 0 else 'S'}"
+            gps["longitude"] = f"{abs(lon_dec):.6f}° {'E' if lon_dec >= 0 else 'W'}"
+
+        if alt is not None:
+            try:
+                # GPSAltitudeRef is a BYTE: Pillow returns b"\x00" or b"\x01", both truthy
+                below = alt_ref in (1, b"\x01")
+                gps["altitude"] = f"{float(alt):.0f}m {'below' if below else 'above'} sea level"
+            except Exception:
+                pass
+    except Exception:
+        return {}
+    return gps
 
 
 def _parse_xmp_date(value):
@@ -412,9 +592,7 @@ class Photo:
             base_exif = im.getexif()
             if not base_exif:
                 return None
-            # DateTimeOriginal and DateTimeDigitized live in the Exif sub-IFD
-            exif = dict(base_exif)
-            exif.update(base_exif.get_ifd(IFD.Exif))
+            exif = _exif_with_sub_ifd(base_exif)
             for tag_id in EXIF_DATE_TAGS:
                 value = exif.get(tag_id)
                 if value and isinstance(value, str):
@@ -448,43 +626,6 @@ class Photo:
         """Extract camera and shot metadata from a photo's EXIF data. image is the same file already open."""
         result = {}
 
-        exposure_programs = {
-            0: "Not defined",
-            1: "Manual",
-            2: "Normal",
-            3: "Aperture priority",
-            4: "Shutter priority",
-            5: "Creative",
-            6: "Action",
-            7: "Portrait",
-            8: "Landscape",
-        }
-        metering_modes = {
-            0: "Unknown",
-            1: "Average",
-            2: "Center-weighted",
-            3: "Spot",
-            4: "Multi-spot",
-            5: "Multi-segment",
-            6: "Partial",
-        }
-        flash_values = {
-            0x00: "No flash",
-            0x01: "Flash fired",
-            0x05: "Flash fired, no return",
-            0x07: "Flash fired, return",
-            0x09: "Flash on, compulsory",
-            0x10: "Flash off",
-            0x18: "Flash off, auto",
-            0x19: "Flash auto",
-            0x1D: "Flash auto, no return",
-            0x1F: "Flash auto, return",
-            0x20: "No flash function",
-            0x41: "Flash fired, red-eye",
-            0x45: "Flash fired, red-eye, no return",
-            0x47: "Flash fired, red-eye, return",
-        }
-
         try:
             with nullcontext(image) if image is not None else Image.open(photo) as im:
                 if not hasattr(im, "getexif"):
@@ -492,137 +633,21 @@ class Photo:
                 base_exif = im.getexif()
                 if not base_exif:
                     return result
-                # Shot settings, lens and color space live in the Exif sub-IFD, not in the base IFD
-                exif = dict(base_exif)
-                exif.update(base_exif.get_ifd(IFD.Exif))
+                exif = _exif_with_sub_ifd(base_exif)
 
-                # Camera
-                camera = {}
-                for tag_id, field in [
-                    (Base.Make, "make"),
-                    (Base.Model, "model"),
-                    (Base.LensModel, "lens"),
-                    (Base.Software, "software"),
-                ]:
-                    val = exif.get(tag_id)
-                    if val and isinstance(val, str) and val.strip():
-                        camera[field] = val.strip()
-                if camera:
-                    result["camera"] = camera
-
-                # Shot
-                shot = {}
-
-                exp = exif.get(Base.ExposureTime)
-                if exp is not None:
-                    try:
-                        exposure = _format_exposure(float(exp))
-                        if exposure:
-                            shot["exposure"] = exposure
-                    except Exception:
-                        pass
-
-                fnumber = exif.get(Base.FNumber)
-                if fnumber is not None:
-                    try:
-                        shot["aperture"] = f"f/{float(fnumber):.1f}"
-                    except Exception:
-                        pass
-
-                iso = exif.get(Base.ISOSpeedRatings)
-                if iso is not None:
-                    shot["iso"] = str(iso)
-
-                fl = exif.get(Base.FocalLength)
-                if fl is not None:
-                    try:
-                        shot["focal_length"] = f"{float(fl):.0f}mm"
-                    except Exception:
-                        pass
-
-                ep = exif.get(Base.ExposureProgram)
-                if ep is not None:
-                    shot["exposure_program"] = exposure_programs.get(ep, str(ep))
-
-                ec = exif.get(Base.ExposureBiasValue)
-                if ec is not None:
-                    try:
-                        shot["exposure_compensation"] = f"{float(ec):+.1f} EV"
-                    except Exception:
-                        pass
-
-                mm = exif.get(Base.MeteringMode)
-                if mm is not None:
-                    shot["metering_mode"] = metering_modes.get(mm, str(mm))
-
-                wb = exif.get(Base.WhiteBalance)
-                if wb is not None:
-                    shot["white_balance"] = "Auto" if wb == 0 else "Manual"
-
-                flash = exif.get(Base.Flash)
-                if flash is not None:
-                    shot["flash"] = flash_values.get(flash, f"0x{flash:02x}")
-
-                if shot:
-                    result["shot"] = shot
-
-                # Image
-                cs = exif.get(Base.ColorSpace)
-                if cs is not None:
-                    if cs == 1:
-                        result["image"] = {"color_space": "sRGB"}
-                    elif cs == 65535:
-                        result["image"] = {"color_space": "Uncalibrated"}
-                    else:
-                        result["image"] = {"color_space": str(cs)}
-
-                # Rights
-                rights = {}
-                artist = exif.get(Base.Artist)
-                if artist and isinstance(artist, str) and artist.strip():
-                    rights["artist"] = artist.strip()
-                copyright_val = exif.get(Base.Copyright)
-                if copyright_val and isinstance(copyright_val, str) and copyright_val.strip():
-                    rights["copyright"] = copyright_val.strip()
-                if rights:
-                    result["rights"] = rights
-
-                # GPS
-                try:
-                    gps_ifd = base_exif.get_ifd(IFD.GPSInfo)
-                    if gps_ifd:
-                        gps = {}
-                        lat_ref = gps_ifd.get(GPS.GPSLatitudeRef)
-                        lat = gps_ifd.get(GPS.GPSLatitude)
-                        lon_ref = gps_ifd.get(GPS.GPSLongitudeRef)
-                        lon = gps_ifd.get(GPS.GPSLongitude)
-                        alt_ref = gps_ifd.get(GPS.GPSAltitudeRef)
-                        alt = gps_ifd.get(GPS.GPSAltitude)
-
-                        if lat and lon and lat_ref and lon_ref:
-
-                            def _dms(dms, ref):
-                                dec = float(dms[0]) + float(dms[1]) / 60 + float(dms[2]) / 3600
-                                return -dec if ref in ("S", "W") else dec
-
-                            lat_dec = _dms(lat, lat_ref)
-                            lon_dec = _dms(lon, lon_ref)
-                            gps["latitude"] = f"{abs(lat_dec):.6f}° {'N' if lat_dec >= 0 else 'S'}"
-                            gps["longitude"] = f"{abs(lon_dec):.6f}° {'E' if lon_dec >= 0 else 'W'}"
-
-                        if alt is not None:
-                            try:
-                                # GPSAltitudeRef is a BYTE: Pillow returns b"\x00" or b"\x01", both truthy
-                                below = alt_ref in (1, b"\x01")
-                                gps["altitude"] = f"{float(alt):.0f}m {'below' if below else 'above'} sea level"
-                            except Exception:
-                                pass
-
-                        if gps:
-                            result["gps"] = gps
-                except Exception:
-                    pass
-
+                # In this order, so that a tag that cannot be read keeps the sections before it
+                for name, read in (
+                    ("camera", _camera_info),
+                    ("shot", _shot_info),
+                    ("image", _image_info),
+                    ("rights", _rights_info),
+                ):
+                    info = read(exif)
+                    if info:
+                        result[name] = info
+                gps = _gps_info(base_exif)
+                if gps:
+                    result["gps"] = gps
         except Exception:
             pass
 
