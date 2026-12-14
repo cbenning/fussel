@@ -68,7 +68,8 @@ gallery:
     sort_order: 'desc'
 
   # Thumbnail sizes to generate for each photo (width x height, aspect ratio preserved).
-  # Listed from smallest to largest. The largest size is also used as the full-size display image.
+  # Listed from smallest to largest. The smallest (first) is the thumbnail in the photo grid, and the
+  # largest is also used as the full-size display image.
   # Default: [[500,500],[800,800],[1024,1024],[1600,1600]]
   # photo_sizes:
   #   - [500, 500]

@@ -723,7 +723,9 @@ class Photo:
                         os.remove(new_sub_photo)
                         raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
                 generated.add(new_sub_photo)
-            srcSet[str(size) + "w"] = ["%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))]
+            # Keyed by the width asked for, as in an HTML srcset descriptor, e.g. "500w". The file can be
+            # a pixel narrower, because resizing keeps the aspect ratio.
+            srcSet["%dw" % new_size[0]] = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))
 
         print(msg)
 

@@ -556,7 +556,7 @@ class Collection extends Component {
     }
     const photos = collectionType === 'photos' ? this.getSortedAndFilteredPhotos(source) : source;
     const albumPhotos = photos.map((image, i) => ({
-      src: image.srcSet["(500, 500)w"] || image.src,
+      src: image.thumb || image.src,
       width: image.width,
       height: image.height,
       alt: image.name,
