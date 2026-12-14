@@ -5,7 +5,8 @@
   "keywords": [],
   "license": "MIT",
   "dependencies": {
-    "bulma": "^1.0.4",
+    "bulma": "0.9.1",
+    "bulma-prefers-dark": "0.1.0-beta.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-helmet-async": "^3.0.0",

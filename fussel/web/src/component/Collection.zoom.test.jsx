@@ -95,6 +95,17 @@ describe('Collection zoom and pan', () => {
     expect(image().style.transform).toContain('calc(-50% + 0px)');
   });
 
+  it('re-clamps the vertical pan too', () => {
+    openViewer();
+
+    click('Zoom in (+)', 12); // 4x
+    press('ArrowUp', 20); // to the top edge: (1200 - 300) / 2 = 450px
+    expect(image().style.transform).toContain(', calc(-50% + 450px))');
+
+    click('Zoom out (-)', 11); // 1.25x leaves (375 - 300) / 2 = 37.5px
+    expect(image().style.transform).toContain(', calc(-50% + 37.5px))');
+  });
+
   it('zooms with the + and - keys', () => {
     openViewer();
 
