@@ -72,6 +72,7 @@ def test_defaults_when_nothing_is_set():
         assert lookup(config, STRING_VARS[var]) == expected, var
     assert config["gallery"]["overwrite"] is False
     assert config["gallery"]["exif_transpose"] is False
+    assert config["gallery"]["exif"]["gps"] is False
     assert config["gallery"]["parallel_tasks"] == 1
     assert config["gallery"]["albums"]["recursive"] is True
     assert config["gallery"]["people"]["enable"] is True
@@ -84,6 +85,7 @@ def test_non_string_values_keep_their_type():
         OVERWRITE="True",
         EXIF_TRANSPOSE="True",
         ALLOW_DOWNLOAD="False",
+        EXIF_GPS="True",
         RECURSIVE="False",
         FACE_TAG_ENABLE="False",
         WATERMARK_ENABLE="False",
@@ -94,6 +96,7 @@ def test_non_string_values_keep_their_type():
     assert config["gallery"]["overwrite"] is True
     assert config["gallery"]["exif_transpose"] is True
     assert config["gallery"]["allow_download"] is False
+    assert config["gallery"]["exif"]["gps"] is True
     assert config["gallery"]["albums"]["recursive"] is False
     assert config["gallery"]["people"]["enable"] is False
     assert config["gallery"]["watermark"]["enable"] is False
@@ -131,3 +134,119 @@ def test_every_template_variable_is_wired_through_script_and_compose():
 
     assert [var for var in sorted(used) if f"-D {var}=" not in script] == []
     assert [var for var in sorted(used) if f"- {var}=" not in compose] == []
+
+
+def render_error(**env):
+    """Run generate_config.sh expecting it to fail, and return its stderr."""
+    if not (VENV_BIN / "jinja2").exists():
+        pytest.skip("jinja2-cli is not installed")
+
+    result = subprocess.run(
+        [str(DOCKER_DIR / "generate_config.sh"), str(DOCKER_DIR / "template_config.yml")],
+        env={"PATH": f"{VENV_BIN}:/usr/bin:/bin", "INPUT_PATH": "/input", **env},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, result.stdout
+    assert result.stdout == ""
+    return result.stderr
+
+
+BOOL_VARS = {
+    "OVERWRITE": ("gallery", "overwrite"),
+    "EXIF_TRANSPOSE": ("gallery", "exif_transpose"),
+    "ALLOW_DOWNLOAD": ("gallery", "allow_download"),
+    "RECURSIVE": ("gallery", "albums", "recursive"),
+    "FACE_TAG_ENABLE": ("gallery", "people", "enable"),
+    "WATERMARK_ENABLE": ("gallery", "watermark", "enable"),
+}
+
+
+@pytest.mark.parametrize("var", sorted(BOOL_VARS))
+@pytest.mark.parametrize(
+    "value, expected",
+    [("True", True), ("False", False), ("true", True), ("false", False), ("TRUE", True), ("FALSE", False)]
+    + [("yes", True), ("No", False), ("on", True), ("OFF", False)],
+)
+def test_boolean_values_are_accepted(var, value, expected):
+    assert lookup(render(**{var: value}), BOOL_VARS[var]) is expected
+
+
+def test_yaml_injection_through_a_number_is_rejected():
+    # From the issue: this used to produce a config with input_path: /etc
+    stderr = render_error(PARALLEL_TASKS="4\n  input_path: /etc")
+
+    assert "PARALLEL_TASKS" in stderr
+
+
+@pytest.mark.parametrize("var", sorted(BOOL_VARS))
+@pytest.mark.parametrize("value", ["maybe", "1", "Truee", "True\n  input_path: /etc", "{}"])
+def test_invalid_booleans_are_rejected(var, value):
+    stderr = render_error(**{var: value})
+
+    assert var in stderr
+    assert "True or False" in stderr
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "four", "4.5", "010", "4 ", "4\n"])
+def test_invalid_parallel_tasks_are_rejected(value):
+    stderr = render_error(PARALLEL_TASKS=value)
+
+    assert "PARALLEL_TASKS" in stderr
+    assert "whole number" in stderr
+
+
+@pytest.mark.parametrize("value, expected", [("0.5", 0.5), ("1", 1), (".25", 0.25), ("1.0", 1.0)])
+def test_valid_watermark_size_ratios(value, expected):
+    assert render(WATERMARK_SIZE_RATIO=value)["gallery"]["watermark"]["size_ratio"] == expected
+
+
+@pytest.mark.parametrize("value", ["big", "-0.5", "0.5.1", "1e3", "010", "00.5", "0.3\n  input_path: /etc", "."])
+def test_invalid_watermark_size_ratios_are_rejected(value):
+    stderr = render_error(WATERMARK_SIZE_RATIO=value)
+
+    assert "WATERMARK_SIZE_RATIO" in stderr
+    assert "number" in stderr
+
+
+def test_every_template_variable_rejects_injected_keys():
+    template = (DOCKER_DIR / "template_config.yml").read_text()
+
+    for var in sorted(meta.find_undeclared_variables(Environment().parse(template))):
+        assert var in render_error(**{var: "1\n  input_path: /etc"})
+
+
+# EXIF_GPS (#284) and JPEG_QUALITY (#295) are inserted unquoted too, so they are checked here already.
+@pytest.mark.parametrize("value", ["maybe", "1", "False\n  input_path: /etc"])
+def test_invalid_exif_gps_is_rejected(value):
+    stderr = render_error(EXIF_GPS=value)
+
+    assert "EXIF_GPS" in stderr
+    assert "True or False" in stderr
+
+
+@pytest.mark.parametrize("value", ["0", "96", "100", "-1", "75.5", "075", "high", "75\n", "75\n  input_path: /etc"])
+def test_invalid_jpeg_quality_is_rejected(value):
+    stderr = render_error(JPEG_QUALITY=value)
+
+    assert "JPEG_QUALITY" in stderr
+    assert "from 1 to 95" in stderr
+
+
+@pytest.mark.parametrize(
+    "var, value",
+    [("EXIF_GPS", v) for v in ("", "True", "False", "true", "false")]
+    + [("JPEG_QUALITY", v) for v in ("", "1", "9", "75", "90", "95")],
+)
+def test_valid_exif_gps_and_jpeg_quality_are_accepted(var, value):
+    render(**{var: value})
+
+
+@pytest.mark.parametrize("var", sorted(STRING_VARS))
+@pytest.mark.parametrize("newline", ["\n", "\r"])
+def test_newlines_in_strings_are_rejected(var, newline):
+    stderr = render_error(**{var: f"first{newline}second"})
+
+    assert var in stderr
+    assert "line break" in stderr
