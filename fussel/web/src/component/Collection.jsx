@@ -1189,7 +1189,6 @@ class Collection extends Component {
           <div className="modal-photo-area">
           <Swiper
             slidesPerView={1}
-            preloadImages={false}
             onSlideChange={this.handleSlideChange}
             onSwiper={(swiper) => { 
               this.swiperRef = swiper;
@@ -1205,6 +1204,10 @@ class Collection extends Component {
                   this.scheduler.frame(() => {
                     swiper.slideTo(photoIndex);
                   });
+                } else {
+                  // The URL's photo is not in this list (a filter removed it): the viewer shows
+                  // the slide Swiper picked, and only that slide and its neighbours have an image
+                  this.setState({ currentPhotoIndex: swiper.activeIndex });
                 }
               }
             }}
@@ -1216,7 +1219,7 @@ class Collection extends Component {
             }}
             allowTouchMove={this.state.zoomLevel === 1.0}
             simulateTouch={this.state.zoomLevel === 1.0}
-            pagination={{ clickable: true, }}
+            pagination={{ type: 'fraction' }}
             hashNavigation={{
               watchState: true,
               getSlideIndex: this.getSlideIndexForHash,
@@ -1229,6 +1232,9 @@ class Collection extends Component {
             {
               displayPhotos.map((x, i) => {
                 const isCurrent = i === this.state.currentPhotoIndex;
+                // Only the current photo and its neighbours get an <img>, so opening
+                // one photo does not download the whole collection at full size.
+                const nearCurrent = Math.abs(i - this.state.currentPhotoIndex) <= 1;
                 const collectionType = this.props.params.collectionType || 'photos';
                 const collection = this.props.params.collection;
                 
@@ -1254,10 +1260,11 @@ class Collection extends Component {
                     onPointerDown={this.state.zoomLevel > 1.0 && isCurrent ? this.handlePointerDown : undefined}
                     style={this.state.zoomLevel > 1.0 && isCurrent ? { cursor: 'grab', touchAction: 'none' } : undefined}
                   >
-                    <img 
+                    {nearCurrent && <img 
                       title={x.name} 
                       alt={x.name}
                       src={x.src}
+                      loading="lazy"
                       className={`swiper-image ${this.state.zoomLevel > 1.0 && isCurrent ? 'zoomed' : ''}`}
                       data-slug={x.slug}
                       draggable={allowDownload && this.state.zoomLevel === 1.0}
@@ -1306,7 +1313,7 @@ class Collection extends Component {
                           }
                         }
                       }}
-                    />
+                    />}
                     {this.state.showFaceTags && this.state.zoomLevel === 1.0 && x.faces && x.faces.length > 0 && isCurrent && this.imageRef && this.slideContentRef && 
                      this.imageRef.complete && this.imageRef.naturalWidth > 0 && this.imageRef.naturalHeight > 0 && (
                       <FaceTagOverlay 

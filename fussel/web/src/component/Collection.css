@@ -679,3 +679,7 @@ Keep an eye on the ticket and maybe one day I can remove this */
     display: none;
   }
 }
+/* The viewer is black, whatever colour the page's text is */
+.swiper-pagination-fraction {
+  color: #fff;
+}

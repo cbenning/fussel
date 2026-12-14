@@ -2,7 +2,7 @@
  * Tests for Collection component
  */
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';
 import { albums_data } from '../gallery.js';
@@ -35,6 +35,18 @@ vi.mock('../gallery.js', () => ({
           // No srcSet: the grid must not depend on it
         }
       ]
+    },
+    'big-album': {
+      name: 'Big Album',
+      slug: 'big-album',
+      photos: Array.from({ length: 200 }, (_, i) => ({
+        name: `Photo ${i}`,
+        slug: `photo-${i}`,
+        src: `/path/to/photo-${i}.jpg`,
+        width: 1600,
+        height: 1200,
+        srcSet: { '(500, 500)w': `/path/to/photo-${i}-500.jpg` }
+      }))
     }
   },
   people_data: {},
@@ -43,8 +55,16 @@ vi.mock('../gallery.js', () => ({
 }));
 
 // Mock Swiper
+// What the mocked Swiper reports: the slide it starts on, and the slide-change callback to call
+const swiperState = vi.hoisted(() => ({ activeIndex: 0, onSlideChange: null }));
+
 vi.mock('swiper/react', () => ({
-  Swiper: ({ children, className }) => <div className={className} data-testid="swiper">{children}</div>,
+  Swiper: ({ children, className, pagination, onSwiper, onSlideChange }) => {
+    swiperState.onSlideChange = onSlideChange;
+    // Like the real Swiper, hand the instance to onSwiper once mounted.
+    React.useEffect(() => { onSwiper?.({ slideTo() {}, slides: [], activeIndex: swiperState.activeIndex }); }, []);
+    return <div className={className} data-testid="swiper" data-pagination={pagination?.type}>{children}</div>;
+  },
   SwiperSlide: ({ children, slug, 'data-hash': dataHash }) => (
     <div data-testid="swiper-slide" data-slug={slug} data-hash={dataHash}>{children}</div>
   )
@@ -344,5 +364,63 @@ describe('Collection grid images', () => {
     expect(mountain).toHaveAttribute('data-photo-index', '1');
     // allow_download is off, so right-click is blocked.
     expect(fireEvent.contextMenu(beach)).toBe(false);
+  });
+});
+
+describe('Collection viewer slides', () => {
+  it('renders full-size images only around the current photo', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'big-album', image: 'photo-100' }} />
+      </HashRouter>
+    );
+
+    const modal = screen.getByTestId('modal');
+    // Every slide stays in place so hash navigation can find it...
+    expect(screen.getAllByTestId('swiper-slide')).toHaveLength(200);
+    // ...but only the current photo and its neighbours get an <img>.
+    const slugs = Array.from(modal.querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
+    expect(slugs).toEqual(['photo-99', 'photo-100', 'photo-101']);
+    modal.querySelectorAll('img').forEach((img) => expect(img).toHaveAttribute('loading', 'lazy'));
+    // A counter instead of 200 pagination bullets.
+    expect(screen.getByTestId('swiper')).toHaveAttribute('data-pagination', 'fraction');
+    vi.restoreAllMocks();
+  });
+
+  const shownSlugs = () =>
+    Array.from(screen.getByTestId('modal').querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
+
+  it('moves the three-image window when the slide changes', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'big-album', image: 'photo-100' }} />
+      </HashRouter>
+    );
+    expect(shownSlugs()).toEqual(['photo-99', 'photo-100', 'photo-101']);
+
+    act(() => swiperState.onSlideChange({ activeIndex: 5, slides: [] }));
+
+    expect(shownSlugs()).toEqual(['photo-4', 'photo-5', 'photo-6']);
+    vi.restoreAllMocks();
+  });
+
+  it('shows images around the slide Swiper picked when the URL photo is not in the list', () => {
+    // e.g. Back to a photo that the people filter has since removed
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    swiperState.activeIndex = 7;
+    try {
+      render(
+        <HashRouter>
+          <Collection params={{ collectionType: 'albums', collection: 'big-album', image: 'not-in-this-list' }} />
+        </HashRouter>
+      );
+
+      expect(shownSlugs()).toEqual(['photo-6', 'photo-7', 'photo-8']);
+    } finally {
+      swiperState.activeIndex = 0;
+      vi.restoreAllMocks();
+    }
   });
 });
