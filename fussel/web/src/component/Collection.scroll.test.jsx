@@ -107,12 +107,38 @@ describe('Collection viewer scroll lock', () => {
   });
 
   it('stops listening for hash changes after unmount', () => {
-    const removed = vi.spyOn(window, 'removeEventListener');
+    // The very function that was added must be the one that is removed
+    const added = [];
+    const removed = [];
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, options) => {
+      if (type === 'hashchange') added.push(fn);
+      add(type, fn, options);
+    });
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, options) => {
+      if (type === 'hashchange') removed.push(fn);
+      remove(type, fn, options);
+    });
+    try {
+      const { unmount } = render(view('one'));
+      expect(added.length).toBeGreaterThan(0);
+
+      unmount();
+
+      added.forEach((fn) => expect(removed).toContain(fn));
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('unlocks scrolling when the page is left while the viewer is open', () => {
+    // e.g. jumping two entries back in the history from a photo
     const { unmount } = render(view('one'));
+    expect(locked()).toBe(true);
 
     unmount();
 
-    expect(removed.mock.calls.map((call) => call[0])).toContain('hashchange');
-    removed.mockRestore();
+    expect(locked()).toBe(false);
   });
 });

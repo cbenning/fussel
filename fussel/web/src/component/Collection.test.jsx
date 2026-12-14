@@ -5,6 +5,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';
+import { albums_data } from '../gallery.js';
 
 // Mock data imports
 vi.mock('../gallery.js', () => ({
@@ -17,20 +18,28 @@ vi.mock('../gallery.js', () => ({
           name: 'Beach Photo',
           slug: 'beach-photo',
           src: '/path/to/beach.jpg',
-          srcSet: { '(500, 500)w': '/path/to/beach-500.jpg' }
+          width: 1600,
+          height: 1200,
+          originalSrc: '/path/to/original_beach.jpg',
+          // Built with custom gallery.photo_sizes, so there is no 500px size
+          thumb: '/path/to/beach-320.jpg',
+          srcSet: { '320w': '/path/to/beach-320.jpg', '1200w': '/path/to/beach.jpg' }
         },
         {
           name: 'Mountain Photo',
           slug: 'mountain-photo',
           src: '/path/to/mountain.jpg',
-          srcSet: { '(500, 500)w': '/path/to/mountain-500.jpg' }
+          width: 1200,
+          height: 1600,
+          thumb: '/path/to/mountain-500.jpg'
+          // No srcSet: the grid must not depend on it
         }
       ]
     }
   },
   people_data: {},
   photos_data: [],
-  site_data: {}
+  site_data: { allow_download: true }
 }));
 
 // Mock Swiper
@@ -48,21 +57,10 @@ vi.mock('swiper/modules', () => ({
   Navigation: {}
 }));
 
-// Mock react-photo-album
-vi.mock('react-photo-album', () => ({
-  MasonryPhotoAlbum: ({ photos, onClick }) => (
-    <div data-testid="photo-album">
-      {(photos || []).map((photo, index) => (
-        <img
-          key={photo.key || index}
-          src={photo.src}
-          alt={photo.alt}
-          onClick={() => onClick && onClick({ photo, index })}
-        />
-      ))}
-    </div>
-  )
-}));
+// react-photo-album is not mocked: a mock that accepts any prop hid that the
+// v2 renderPhoto prop was ignored by v3 (#237). It only needs a container width,
+// which jsdom reports as 0.
+Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1000 });
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
 
@@ -88,11 +86,17 @@ vi.mock('./withRouter', () => ({
 }));
 
 describe('Collection', () => {
+  const originalLocation = window.location;
+
   beforeEach(() => {
     mockNavigate.mockClear();
     // Reset window.location.hash
     delete window.location;
     window.location = { hash: '' };
+  });
+
+  afterEach(() => {
+    window.location = originalLocation;
   });
 
   it('should render collection title', () => {
@@ -126,10 +130,21 @@ describe('Collection', () => {
 
     const beachImage = screen.getByAltText('Beach Photo');
     expect(beachImage).toBeInTheDocument();
-    expect(beachImage).toHaveAttribute('src', '/path/to/beach-500.jpg');
+    expect(beachImage).toHaveAttribute('src', '/path/to/beach-320.jpg');
 
     const mountainImage = screen.getByAltText('Mountain Photo');
     expect(mountainImage).toBeInTheDocument();
+  });
+
+  it('uses the thumb field for grid thumbnails whatever the photo sizes', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByAltText('Beach Photo')).toHaveAttribute('src', '/path/to/beach-320.jpg');
+    expect(screen.getByAltText('Mountain Photo')).toHaveAttribute('src', '/path/to/mountain-500.jpg');
   });
 
   it('should open modal when photo is clicked', () => {
@@ -195,6 +210,35 @@ describe('Collection', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/collections/albums/vacation-2024');
   });
 
+  it('shows the download button for a photo with an original', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByTitle('Download original photo')).toBeInTheDocument();
+  });
+
+  it('hides the download button when the photo has no original', () => {
+    // The generator leaves originalSrc out when gallery.allow_download is False
+    const beach = albums_data['vacation-2024'].photos[0];
+    const originalSrc = beach.originalSrc;
+    delete beach.originalSrc;
+    try {
+      render(
+        <HashRouter>
+          <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+        </HashRouter>
+      );
+
+      expect(screen.getByTestId('modal')).toBeInTheDocument();
+      expect(screen.queryByTitle('Download original photo')).not.toBeInTheDocument();
+    } finally {
+      beach.originalSrc = originalSrc;
+    }
+  });
+
   it('should render title for albums collection type', () => {
     const { container } = render(
       <HashRouter>
@@ -215,7 +259,90 @@ describe('Collection', () => {
     );
 
     // People title should appear in breadcrumb
-    const peopleLink = screen.queryByText('People');
-    // Note: This test depends on the actual data structure
+    const peopleLink = screen.getByText('People');
+    expect(peopleLink.closest('a')).toHaveAttribute('href', '#/collections/people');
+  });
+});
+
+// Tracks live listeners per target the way the DOM dedupes them
+// (type + capture flag + listener), so leaks show up as a growing count.
+function trackListeners() {
+  const live = new Map();
+  const ids = new WeakMap();
+  let nextId = 0;
+  const idOf = (fn) => {
+    if (!ids.has(fn)) ids.set(fn, ++nextId);
+    return ids.get(fn);
+  };
+  const keyOf = (type, fn, opts) =>
+    `${type}|${typeof opts === 'boolean' ? opts : !!(opts && opts.capture)}|${idOf(fn)}`;
+  const add = EventTarget.prototype.addEventListener;
+  const remove = EventTarget.prototype.removeEventListener;
+  vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, fn, opts) {
+    if (!live.has(this)) live.set(this, new Set());
+    live.get(this).add(keyOf(type, fn, opts));
+    return add.call(this, type, fn, opts);
+  });
+  vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(function (type, fn, opts) {
+    live.get(this)?.delete(keyOf(type, fn, opts));
+    return remove.call(this, type, fn, opts);
+  });
+  return (target, type) => [...(live.get(target) || [])].filter((k) => k.startsWith(`${type}|`)).length;
+}
+
+describe('Collection viewer pan listeners', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps a single press listener on the zoomed image across re-renders', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const countListeners = trackListeners();
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' }} />
+      </HashRouter>
+    );
+
+    const img = document.querySelector('.swiper-image[data-slug="beach-photo"]');
+    fireEvent.doubleClick(img);
+    expect(img).toHaveClass('zoomed');
+
+    // A drag re-renders on press and on every move.
+    fireEvent.pointerDown(img, { clientX: 10, clientY: 10 });
+    // The press reaches the drag handler (the image follows the pointer with no transition)
+    expect(img.style.transition).toBe('none');
+    for (let i = 0; i < 5; i++) {
+      fireEvent.pointerMove(document, { clientX: 10 + i, clientY: 10 });
+    }
+    fireEvent.pointerUp(document);
+
+    // Exactly one: none would leave the image with no way to start a drag, many is the leak
+    expect(countListeners(img, 'pointerdown')).toBe(1);
+  });
+});
+
+describe('Collection grid images', () => {
+  it('passes our attributes to the react-photo-album images', async () => {
+    // Set the flag this test depends on; other tests may want another default
+    const { site_data } = await import('../gallery.js');
+    const allowDownload = site_data.allow_download;
+    site_data.allow_download = false;
+    onTestFinished(() => { site_data.allow_download = allowDownload; });
+
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
+      </HashRouter>
+    );
+
+    const beach = screen.getByAltText('Beach Photo');
+    const mountain = screen.getByAltText('Mountain Photo');
+    expect(beach).toHaveClass('react-photo-album--image', 'gallery-image');
+    expect(beach).toHaveAttribute('data-photo-index', '0');
+    expect(beach).toHaveAttribute('data-photo-slug', 'beach-photo');
+    expect(mountain).toHaveAttribute('data-photo-index', '1');
+    // allow_download is off, so right-click is blocked.
+    expect(fireEvent.contextMenu(beach)).toBe(false);
   });
 });

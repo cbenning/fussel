@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 import './Collection.css';
+import { Scheduler } from './browser';
 
 class TimelineScrollbar extends Component {
   constructor(props) {
@@ -16,6 +17,7 @@ class TimelineScrollbar extends Component {
     this.scrollTimeout = null;
     this.rafId = null;
     this.cachedHeaderHeight = null; // Cache header height to prevent recalculation
+    this.scheduler = new Scheduler(); // Delayed recalculations, cancelled on unmount
   }
 
   componentDidMount() {
@@ -24,7 +26,7 @@ class TimelineScrollbar extends Component {
     // Initial scroll position update
     this.updateScrollPosition();
     // Calculate positions after a short delay to ensure DOM is ready
-    setTimeout(() => {
+    this.scheduler.timeout(() => {
       // Re-cache header height after DOM is ready
       this.cachedHeaderHeight = this.props.headerHeight;
       this.calculateDatePositions();
@@ -38,7 +40,7 @@ class TimelineScrollbar extends Component {
     if (prevProps.photos !== this.props.photos || 
         prevProps.sortOrder !== this.props.sortOrder) {
       // Delay to ensure DOM is ready
-      setTimeout(() => {
+      this.scheduler.timeout(() => {
         this.calculateDatePositions();
         this.updateScrollPosition();
       }, 100);
@@ -58,6 +60,7 @@ class TimelineScrollbar extends Component {
     if (this.scrollTimeout) {
       clearTimeout(this.scrollTimeout);
     }
+    this.scheduler.cancelAll();
   }
 
   handleResize = () => {
@@ -161,27 +164,15 @@ class TimelineScrollbar extends Component {
     // Wait for images to be rendered, then calculate positions
     // Use multiple requestAnimationFrame calls to ensure layout is complete
     const tryCalculate = (attempt = 0) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          // Try multiple selectors to find gallery images
-          let galleryImages = document.querySelectorAll('.gallery-image');
-          
-          // Try alternative selectors if main one doesn't work
-          if (galleryImages.length === 0) {
-            galleryImages = document.querySelectorAll('img[data-photo-index]');
-          }
-          
-          if (galleryImages.length === 0) {
-            // Try finding images within react-photo-album containers
-            const albumContainer = document.querySelector('[class*="react-photo-album"]');
-            if (albumContainer) {
-              galleryImages = albumContainer.querySelectorAll('img');
-            }
-          }
-          
+      this.scheduler.frame(() => {
+        this.scheduler.frame(() => {
+          // Grid images carry data-photo-index. Do not fall back to DOM order:
+          // the masonry layout is column-major, so DOM order is not photo order.
+          const galleryImages = document.querySelectorAll('img[data-photo-index]');
+
           if (galleryImages.length === 0 && attempt < 15) {
             // Images not ready yet, try again after a short delay
-            setTimeout(() => tryCalculate(attempt + 1), 200);
+            this.scheduler.timeout(() => tryCalculate(attempt + 1), 200);
             return;
           }
           
@@ -196,16 +187,10 @@ class TimelineScrollbar extends Component {
         dateGroups.forEach((group) => {
           const firstPhotoIndex = group.firstIndex;
           
-          // Try to find the image by data-photo-index first
-          let firstPhotoImage = Array.from(galleryImages).find(img => {
+          const firstPhotoImage = Array.from(galleryImages).find(img => {
             const photoIndex = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
             return photoIndex === firstPhotoIndex;
           });
-          
-          // If not found, try by array index (images should be in order)
-          if (!firstPhotoImage && galleryImages.length > firstPhotoIndex) {
-            firstPhotoImage = galleryImages[firstPhotoIndex];
-          }
 
           if (firstPhotoImage) {
             const imageRect = firstPhotoImage.getBoundingClientRect();
