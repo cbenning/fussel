@@ -8,7 +8,6 @@ items), so everything beyond that was silently dropped.
 
 import os
 
-import pytest
 import yaml
 from PIL import Image
 
@@ -24,16 +23,6 @@ XMP = (
     '<mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="0.2" stArea:h="0.3"/>'
     "</rdf:Description></rdf:RDF></x:xmpmeta>"
 )
-
-
-@pytest.fixture(autouse=True)
-def reset_singletons():
-    for cls in (People, Albums):
-        cls._instance = None
-    yield
-    for cls in (People, Albums):
-        cls._instance = None
-    Config._instance = None
 
 
 def test_faces_in_a_large_album_are_not_lost(tmp_path):

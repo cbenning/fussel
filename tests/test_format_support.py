@@ -94,14 +94,6 @@ def resized_files(out):
     return [f for f in os.listdir(out) if not f.startswith("original_")]
 
 
-@pytest.fixture(autouse=True)
-def reset_singletons():
-    People._instance = None
-    yield
-    People._instance = None
-    Config._instance = None
-
-
 class TestResizeAndDownload:
     @pytest.mark.parametrize("ext", ALL_FORMATS)
     def test_processes_and_keeps_original(self, tmp_path, ext):

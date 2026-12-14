@@ -2,6 +2,7 @@ import React from "react";
 import "./Icon.css";
 
 // Solid icons from Font Awesome Free 5.3.1 (https://fontawesome.com), licensed CC BY 4.0.
+// The attribution that ships with the site is in public/third-party-licenses.txt.
 // Bundled as inline SVG so the gallery loads no script from a CDN. Each entry is
 // [width, path]; the height is always 512.
 const ICONS = {

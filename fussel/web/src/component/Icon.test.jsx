@@ -46,3 +46,15 @@ describe('index.html', () => {
     expect(html).not.toMatch(/<script[^>]+src="(https?:)?\/\//);
   });
 });
+
+describe('third-party licences', () => {
+  // The build copies public/ into the site, which is the only place the attribution can ship
+  // (a comment in Icon.jsx is stripped by the build).
+  it('ships the notices that Font Awesome, Bulma and bulma-prefers-dark require', () => {
+    const text = fs.readFileSync(path.resolve(__dirname, '../../public/third-party-licenses.txt'), 'utf8');
+    expect(text).toContain('Font Awesome Free');
+    expect(text).toContain('CC BY 4.0');
+    expect(text).toContain('Jeremy Thomas');
+    expect(text).toContain('James Loh');
+  });
+});
