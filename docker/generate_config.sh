@@ -25,10 +25,6 @@ if [[ -n "${PARALLEL_TASKS}" && ! "${PARALLEL_TASKS}" =~ ^[1-9][0-9]*$ ]]; then
     fail "PARALLEL_TASKS must be a whole number of 1 or more, got '${PARALLEL_TASKS}'"
 fi
 
-if [[ -n "${JPEG_QUALITY}" && ! "${JPEG_QUALITY}" =~ ^([1-9]|[1-8][0-9]|9[0-5])$ ]]; then
-    fail "JPEG_QUALITY must be a whole number from 1 to 95, got '${JPEG_QUALITY}'"
-fi
-
 if [[ -n "${WATERMARK_SIZE_RATIO}" && ! "${WATERMARK_SIZE_RATIO}" =~ ^((0|[1-9][0-9]*)(\.[0-9]*)?|\.[0-9]+)$ ]]; then
     fail "WATERMARK_SIZE_RATIO must be a number such as 0.3, got '${WATERMARK_SIZE_RATIO}'"
 fi
