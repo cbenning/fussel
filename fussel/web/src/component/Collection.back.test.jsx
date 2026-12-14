@@ -64,6 +64,18 @@ function RenderedPath() {
 // jsdom fires popstate and hashchange back to back. Browsers queue hashchange as
 // a later task, after the router has already rendered the new URL. A fixed delay
 // is not enough on a slow machine, so wait until the router has rendered it.
+// The timers are kept so a test that ends while one is waiting (the reset to an empty
+// hash in afterEach never gets rendered) cannot leave it running after the test file,
+// where `document` no longer exists.
+const pendingTimers = new Set();
+const later = (fn, ms) => {
+  const id = setTimeout(() => {
+    pendingTimers.delete(id);
+    fn();
+  }, ms);
+  pendingTimers.add(id);
+};
+
 const queueHashChange = (event) => {
   if (event.queued) return;
   event.stopImmediatePropagation();
@@ -72,14 +84,14 @@ const queueHashChange = (event) => {
   const deadline = Date.now() + 5000;
   const dispatch = () => {
     if (document.body.dataset.renderedPath !== path && Date.now() < deadline) {
-      setTimeout(dispatch, 5);
+      later(dispatch, 5);
       return;
     }
-    const later = new HashChangeEvent('hashchange', { oldURL, newURL });
-    later.queued = true;
-    window.dispatchEvent(later);
+    const queued = new HashChangeEvent('hashchange', { oldURL, newURL });
+    queued.queued = true;
+    window.dispatchEvent(queued);
   };
-  setTimeout(dispatch);
+  later(dispatch, 0);
 };
 
 // Waits for something that has to happen: the router, hashchange, Swiper's frames and
@@ -157,6 +169,8 @@ describe('Back after following a link out of the viewer', () => {
     cleanup();
     window.location.hash = '';
     await settle();
+    pendingTimers.forEach(clearTimeout);
+    pendingTimers.clear();
     localStorage.clear();
     // Collection leaves its hashchange listener behind when it unmounts
     hashListeners.splice(0).forEach((listener) => window.removeEventListener('hashchange', listener));
