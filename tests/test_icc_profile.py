@@ -13,7 +13,6 @@ from tests.test_format_support import (
     SIZE,
     init_config,
     process,
-    reset_singletons,  # noqa: F401
     resized_files,
 )
 

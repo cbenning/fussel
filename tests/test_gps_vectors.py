@@ -21,7 +21,7 @@ from PIL.PngImagePlugin import PngInfo
 from fussel.fussel import YamlConfig
 from fussel.generator.generate import SiteGenerator
 from fussel.generator.privacy import remove_location
-from tests.test_format_support import HAS_AVIF, HAS_WEBP, SIZE, init_config, process, reset_singletons  # noqa: F401
+from tests.test_format_support import HAS_AVIF, HAS_WEBP, SIZE, init_config, process
 
 GPS_IFD = 0x8825
 SECRET = b"SECRET-LOCATION"

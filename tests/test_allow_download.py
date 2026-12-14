@@ -12,7 +12,7 @@ from PIL import Image
 from fussel.fussel import YamlConfig
 from fussel.generator import generate
 from fussel.generator.generate import SimpleEncoder
-from tests.test_format_support import SIZE, init_config, process, reset_singletons, resized_files, save_image  # noqa: F401
+from tests.test_format_support import SIZE, init_config, process, resized_files, save_image
 
 
 def as_json(photo):

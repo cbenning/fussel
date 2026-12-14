@@ -17,16 +17,6 @@ from fussel.generator.generate import Albums, People, Photo, PhotoProcessingFail
 from tests.test_face_detection_parallel import XMP
 
 
-@pytest.fixture(autouse=True)
-def reset_singletons():
-    for cls in (People, Albums):
-        cls._instance = None
-    yield
-    for cls in (People, Albums):
-        cls._instance = None
-    Config._instance = None
-
-
 def write_config(tmp_path, root, out):
     config_file = tmp_path / "config.yml"
     config_file.write_text(

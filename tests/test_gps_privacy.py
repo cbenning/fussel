@@ -8,7 +8,7 @@ import pytest
 from PIL import Image, ImageChops, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
-from tests.test_format_support import EXIF_FORMATS, SIZE, init_config, process, reset_singletons  # noqa: F401
+from tests.test_format_support import EXIF_FORMATS, SIZE, init_config, process
 
 GPS_IFD = 0x8825
 GPS_XMP = (
