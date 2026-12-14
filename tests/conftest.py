@@ -8,19 +8,15 @@ import tempfile
 import pytest
 import yaml
 
-from fussel.generator.generate import Albums, Config, People, Photos, Site
-
-SINGLETONS = (Config, Albums, People, Site, Photos)
+from tests import helpers
 
 
 @pytest.fixture(autouse=True)
 def reset_singletons():
     """Give every test fresh Config, Albums, People, Site and Photos singletons."""
-    for cls in SINGLETONS:
-        cls._instance = None
+    helpers.reset_singletons()
     yield
-    for cls in SINGLETONS:
-        cls._instance = None
+    helpers.reset_singletons()
 
 
 @pytest.fixture

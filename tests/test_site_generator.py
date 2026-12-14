@@ -8,11 +8,11 @@ import os
 from unittest.mock import Mock, patch
 
 import pytest
-import yaml
 from PIL import Image, ImageFile
 
 from fussel.fussel import YamlConfig
 from fussel.generator.generate import Config, SiteGenerator
+from tests.helpers import write_config
 
 
 class TestSiteGenerator:
@@ -43,23 +43,15 @@ class TestSiteGenerator:
             album.mkdir(parents=True)
             Image.new("RGB", (200, 100), "red").save(album / "one.jpg")
         output = output or tmp_path / "site"
-        config_path = tmp_path / "config.yml"
-        config_path.write_text(
-            yaml.dump(
-                {
-                    "gallery": {
-                        "input_path": str(tmp_path / "photos"),
-                        "output_path": str(output),
-                        "overwrite": overwrite,
-                        "parallel_tasks": 1,
-                        "people": {"enable": False},
-                        "watermark": {"enable": False},
-                    },
-                    "site": {"title": "Test Gallery", "http_root": http_root},
-                }
-            )
+        yaml_config = write_config(
+            tmp_path,
+            tmp_path / "photos",
+            output,
+            site={"title": "Test Gallery", "http_root": http_root},
+            overwrite=overwrite,
+            people={"enable": False},
         )
-        SiteGenerator(YamlConfig(str(config_path))).generate()
+        SiteGenerator(yaml_config).generate()
         return output
 
     def test_generate_writes_json_data_into_output(self, tmp_path):
@@ -205,23 +197,16 @@ class TestWatermarkValidation:
         album = tmp_path / "photos" / "Trip"
         album.mkdir(parents=True)
         Image.new("RGB", (200, 100), "blue").save(album / "one.jpg")
-        config_path = tmp_path / "config.yml"
-        config_path.write_text(
-            yaml.dump(
-                {
-                    "gallery": {
-                        "input_path": str(tmp_path / "photos"),
-                        "output_path": str(tmp_path / "site"),
-                        "parallel_tasks": 1,
-                        "people": {"enable": False},
-                        "watermark": {"enable": True, "path": str(watermark)},
-                    }
-                }
-            )
+        yaml_config = write_config(
+            tmp_path,
+            tmp_path / "photos",
+            tmp_path / "site",
+            people={"enable": False},
+            watermark={"enable": True, "path": str(watermark)},
         )
 
         with pytest.raises(SystemExit) as exc:
-            SiteGenerator(YamlConfig(str(config_path))).generate()
+            SiteGenerator(yaml_config).generate()
 
         assert exc.value.code == 1
         assert "Watermark image cannot be read" in capsys.readouterr().out

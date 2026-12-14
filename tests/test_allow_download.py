@@ -6,12 +6,11 @@ import json
 import shutil
 
 import pytest
-import yaml
 from PIL import Image
 
-from fussel.fussel import YamlConfig
 from fussel.generator import generate
 from fussel.generator.generate import SimpleEncoder
+from tests.helpers import generate_gallery
 from tests.test_format_support import SIZE, init_config, process, resized_files, save_image
 
 
@@ -91,22 +90,9 @@ class TestWatermarkEverySize:
 
 
 def build(tmp_path, gps=False, **gallery):
-    """Run a real generate() over <tmp_path>/in into <tmp_path>/out, as a new fussel process would."""
-    for cls in (generate.Config, generate.Albums, generate.People, generate.Photos, generate.Site):
-        cls._instance = None
-    config = tmp_path / "config.yml"
-    settings = {
-        "input_path": str(tmp_path / "in"),
-        "output_path": str(tmp_path / "out"),
-        "parallel_tasks": 1,
-        "people": {"enable": False},
-        "watermark": {"enable": False},
-        "exif": {"gps": gps},
-        **gallery,
-    }
-    config.write_text(yaml.safe_dump({"gallery": settings}))
-    generate.SiteGenerator(YamlConfig(str(config))).generate()
-    return tmp_path / "out" / "static" / "_gallery" / "albums"
+    """Run a real generate() over <tmp_path>/in into <tmp_path>/out and return the albums folder."""
+    out = generate_gallery(tmp_path, people={"enable": False}, exif={"gps": gps}, **gallery)
+    return out / "static" / "_gallery" / "albums"
 
 
 class TestOriginalsFromEarlierRuns:

@@ -168,9 +168,6 @@ class TestPeopleDetectFaces:
 class TestFaceThumbnailUrl:
     """The face crop is named after the photo slug and its URL is quoted (#243)."""
 
-    def setup_method(self):
-        People._instance = None
-
     @pytest.mark.parametrize(
         "external_path, url_path",
         [
