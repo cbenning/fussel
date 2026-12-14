@@ -5,6 +5,8 @@ import { Link } from "react-router";
 import "./Collections.css";
 
 import withRouter from './withRouter';
+import Icon from "./Icon";
+import NotFound from './NotFound';
 
 
 class Collections extends Component {
@@ -68,10 +70,12 @@ class Collections extends Component {
     // If this is the index we dont get this info from the route
     // so if we're missing the param we pull it from props which
     // will have been passed in manually
-    if (!("collectionType" in this.props.params)) {
-      if (this.props.collectionType != null) {
-        this.props.params.collectionType = this.props.collectionType
-      }
+    const collectionType = "collectionType" in this.props.params
+      ? this.props.params.collectionType
+      : this.props.collectionType
+    const subjects = this.collections(collectionType)
+    if (subjects == null) {
+      return <NotFound />
     }
     return (
       <div className="container">
@@ -80,14 +84,14 @@ class Collections extends Component {
             <nav className="breadcrumb" aria-label="breadcrumbs">
               <ul>
                 <li key="1" className="is-active">
-                  <i className="fas fa-book fa-lg"></i>
-                  <a className="title is-5">&nbsp;&nbsp;{this.title(this.props.params.collectionType)}</a>
+                  <Icon name="book" className="fa-lg" />
+                  <Link className="title is-5" to={"/collections/" + collectionType} aria-current="page">&nbsp;&nbsp;{this.title(collectionType)}</Link>
                 </li>
               </ul>
             </nav>
           </div>
         </section>
-        {this.generateCards(this.props.params.collectionType, this.collections(this.props.params.collectionType))}
+        {this.generateCards(collectionType, subjects)}
       </div>
     );
   }

@@ -25,6 +25,7 @@ services:
       - OVERWRITE=${OVERWRITE:-False}
       - EXIF_TRANSPOSE=${EXIF_TRANSPOSE:-False}
       - ALLOW_DOWNLOAD=${ALLOW_DOWNLOAD:-True}
+      - EXIF_GPS=${EXIF_GPS:-False}
 
       # Album options
       - RECURSIVE=${RECURSIVE:-True}
