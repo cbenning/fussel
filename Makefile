@@ -97,7 +97,7 @@ clean:
 	rm -rf fussel/web_dist
 	rm -rf fussel/web/node_modules
 	rm -rf .venv
-	rm -rf fussel/web/.pnp.*
+	rm -rf build dist *.egg-info htmlcov .coverage
 	find . -type d -name __pycache__ -exec rm -r {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete
 	find . -type f -name "*.pyo" -delete
