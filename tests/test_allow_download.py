@@ -130,14 +130,18 @@ class TestOriginalsFromEarlierRuns:
 
 
 class TestWatermarkFailure:
-    def test_a_copy_that_cannot_be_watermarked_is_not_left_for_the_next_run(self, tmp_path):
+    def test_a_copy_that_cannot_be_watermarked_is_not_left_for_the_next_run(self, tmp_path, monkeypatch):
         (tmp_path / "in" / "alb").mkdir(parents=True)
         save_image(tmp_path / "in" / "alb" / "img.jpg")
         unreadable = tmp_path / "wm.svg"
         unreadable.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
         watermark = {"enable": True, "path": str(unreadable), "size_ratio": 0.5}
 
-        albums = build(tmp_path, watermark=watermark)
+        # generate() refuses an unreadable watermark before any photo (TestWatermarkValidation). Skip that
+        # check, to reach the failure inside the worker that applies it to a resized copy
+        with monkeypatch.context() as skip_check:
+            skip_check.setattr(generate, "_check_watermark", lambda path: None)
+            albums = build(tmp_path, watermark=watermark)
         assert [p.name for p in (albums / "alb").iterdir() if not p.name.startswith("original_")] == []
 
         # Fixing the watermark path watermarks every size on the next run, without overwrite
