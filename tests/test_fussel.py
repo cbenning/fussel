@@ -164,6 +164,9 @@ class TestMain:
             with pytest.raises(SystemExit):
                 main([])
 
+        # Fail before spending time on generation, not after it
+        mock_site_generator_class.return_value.generate.assert_not_called()
+
     def test_main_refuses_to_finish_without_the_prebuilt_web_app(self, tmp_path, capsys):
         """The web_dist check with a real config and generator, not mocks."""
         (tmp_path / "in" / "album").mkdir(parents=True)
@@ -188,8 +191,7 @@ class TestMain:
 
         assert exc.value.code != 0
         assert "prebuilt web app not found" in capsys.readouterr().out
-        # Nothing of the web app reaches the output folder. Today the gallery data is
-        # generated before the check runs; #258 tracks moving the check first.
+        # The check runs before generation, so nothing reaches the output folder
         assert not (output / "index.html").exists()
         assert not (output / ".nojekyll").exists()
 
