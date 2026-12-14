@@ -967,7 +967,6 @@ class Albums:
 
         album_name_folder = os.path.basename(unique_album_slug)
         album_folder = os.path.join(output_albums_photos_path, album_name_folder)
-        # TODO externalize this?
         external_path = posixpath.join(external_root, album_name_folder)
         os.makedirs(album_folder, exist_ok=True)
 
@@ -1052,7 +1051,7 @@ class Albums:
                     album_obj.add_photo(photo_obj)
 
             if len(album_obj.photos) > 0:
-                album_obj.src = pick_album_thumbnail(album_obj.photos)  # TODO internalize
+                album_obj.src = pick_album_thumbnail(album_obj.photos)
                 self.add_album(album_obj)
 
 

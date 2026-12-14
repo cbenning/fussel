@@ -45,7 +45,7 @@ class Collections extends Component {
   }
 
   title = (collectionType) => {
-    var titleStr = "Unknown"
+    let titleStr = "Unknown"
     if (collectionType == "albums") {
       titleStr = "Albums"
     }
