@@ -31,7 +31,6 @@ dependencies = [
 "python-slugify>=8.0.4",
     "pyyaml>=6.0.2",
     "rich>=13.9.4",
-    "jinja2-cli",
 ]
 
 [project.scripts]
@@ -51,8 +50,10 @@ python_classes = "Test*"
 python_functions = "test_*"
 
 [project.optional-dependencies]
-test = ["pytest>=9.0.3", "pytest-cov>=4.0.0", "pytest-mock>=3.0.0"]
-dev  = ["pytest>=9.0.3", "pytest-cov>=4.0.0", "pytest-mock>=3.0.0", "ruff>=0.4.0"]
+# docker/generate_config.sh renders config.yml with jinja2-cli. Only the Docker image and its tests need it.
+docker = ["jinja2-cli"]
+test = ["pytest>=9.0.3", "pytest-cov>=4.0.0", "pytest-mock>=3.0.0", "jinja2-cli"]
+dev  = ["pytest>=9.0.3", "pytest-cov>=4.0.0", "pytest-mock>=3.0.0", "ruff>=0.4.0", "jinja2-cli"]
 
 [tool.ruff]
 line-length = 120
