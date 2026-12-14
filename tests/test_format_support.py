@@ -94,14 +94,6 @@ def resized_files(out):
     return [f for f in os.listdir(out) if not f.startswith("original_")]
 
 
-@pytest.fixture(autouse=True)
-def reset_singletons():
-    People._instance = None
-    yield
-    People._instance = None
-    Config._instance = None
-
-
 class TestResizeAndDownload:
     @pytest.mark.parametrize("ext", ALL_FORMATS)
     def test_processes_and_keeps_original(self, tmp_path, ext):
@@ -234,6 +226,37 @@ class TestFaceTags:
         faces = People.instance().extract_faces(path)
 
         assert [f.name for f in faces] == ["Jane"]
+
+    def test_dropped_face_is_reported_with_the_photo_and_values(self, tmp_path, capsys):
+        xmp = (
+            b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF>'
+            b'<rdf:Description mwg-rs:type="Face" mwg-rs:name="Bad">'
+            b'<mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="1.0001" stArea:h="0.3"/>'
+            b"</rdf:Description></rdf:RDF></x:xmpmeta>"
+        )
+        path = save_with_xmp(tmp_path / "face.jpg", xmp)
+
+        assert People.instance().extract_faces(path) == []
+
+        out = capsys.readouterr().out
+        assert "Ignoring face area" in out
+        assert "Bad" in out
+        assert "face.jpg" in out
+        assert "1.0001" in out
+
+    def test_names_that_look_like_markup_do_not_stop_detection(self, tmp_path, capsys):
+        # rich reads "[/x]" in a message as a closing tag and raises if the text is not escaped
+        init_config()
+        xmp = FACE_XMP.replace(b'mwg-rs:name="Jane"', b'mwg-rs:name="Jane [/x]"')
+        photo_path = save_with_xmp(tmp_path / "face.jpg", xmp)
+        photo, out = process(tmp_path, photo_path)
+        people = People.instance()
+
+        # The resized image is missing, so this also covers the thumbnail warning
+        faces = people.detect_faces(photo, photo_path, str(out / "missing.jpg"), str(out), "/ext")
+
+        assert [f.name for f in faces] == ["Jane [/x]"]
+        assert "Jane [/x]" in capsys.readouterr().out
 
     def test_face_thumbnail_that_cannot_be_made_does_not_stop_detection(self, tmp_path, capsys):
         init_config()
