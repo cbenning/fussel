@@ -208,13 +208,6 @@ class TestAlbumsMethods:
 class TestSymlinkLoops:
     """A symlink back to a parent folder must not make recursive album processing loop (#244)."""
 
-    def setup_method(self):
-        Albums._instance = None
-
-    def teardown_method(self):
-        Albums._instance = None
-        Config._instance = None
-
     def _config(self):
         yaml_config = Mock()
         yaml_config.getKey = Mock(
@@ -309,13 +302,8 @@ class TestProcessPathOrder:
     """Top-level albums are processed in sorted order, so slugs do not depend on the filesystem (#240)."""
 
     def setup_method(self):
-        Albums._instance = None
         # Listing albums may read settings, such as the output folder to skip (#266)
         Config.init(Mock(getKey=Mock(side_effect=lambda key, default=None: default)))
-
-    def teardown_method(self):
-        Albums._instance = None
-        Config._instance = None
 
     @pytest.mark.parametrize(
         "listing", [["trip!", "Trip", "beach"], ["beach", "Trip", "trip!"], ["Trip", "trip!", "beach"]]

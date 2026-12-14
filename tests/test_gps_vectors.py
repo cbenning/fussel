@@ -14,13 +14,11 @@ import struct
 import zlib
 
 import pytest
-import yaml
 from PIL import Image, ImageChops
 from PIL.PngImagePlugin import PngInfo
 
-from fussel.fussel import YamlConfig
-from fussel.generator.generate import SiteGenerator
 from fussel.generator.privacy import remove_location
+from tests.helpers import generate_gallery
 from tests.test_format_support import HAS_AVIF, HAS_WEBP, SIZE, init_config, process
 
 GPS_IFD = 0x8825
@@ -369,23 +367,8 @@ def test_a_file_that_cannot_be_cleaned_appears_without_a_download(tmp_path, name
 # Whole runs
 
 
-def run(tmp_path, input_dir=None, output_dir=None, **gallery):
-    settings = {
-        "input_path": str(input_dir or tmp_path / "in"),
-        "output_path": str(output_dir or tmp_path / "out"),
-        "photo_sizes": [[50, 50], [200, 200]],
-        "watermark": {"enable": False},
-        "parallel_tasks": 1,
-        **gallery,
-    }
-    config_file = tmp_path / "config.yml"
-    config_file.write_text(yaml.safe_dump({"gallery": settings}))
-    for cls_name in ("Site", "People", "Albums", "Photos"):
-        from fussel.generator import generate
-
-        getattr(generate, cls_name)._instance = None
-    SiteGenerator(YamlConfig(str(config_file))).generate()
-    return tmp_path / "out" if output_dir is None else output_dir
+def run(tmp_path, **gallery):
+    return generate_gallery(tmp_path, **{"photo_sizes": [[50, 50], [200, 200]], **gallery})
 
 
 def gallery_files(out):

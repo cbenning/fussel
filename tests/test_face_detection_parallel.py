@@ -8,12 +8,11 @@ items), so everything beyond that was silently dropped.
 
 import os
 
-import yaml
 from PIL import Image
 
-from fussel.fussel import YamlConfig
 from fussel.generator.config import Config
 from fussel.generator.generate import Albums, People
+from tests.helpers import write_config
 
 PHOTO_COUNT = 200  # well beyond what fits in the queue's pipe buffer
 
@@ -32,27 +31,11 @@ def test_faces_in_a_large_album_are_not_lost(tmp_path):
     for i in range(PHOTO_COUNT):
         Image.new("RGB", (60, 48), "red").save(album / f"p{i:04d}.jpg", xmp=XMP.format(i=i).encode())
 
-    # A real YamlConfig, not a Mock: with the forkserver start method (the default on Python 3.14)
-    # the config is pickled to the worker processes.
     out = tmp_path / "out"
     out.mkdir()
-    config_file = tmp_path / "config.yml"
-    config_file.write_text(
-        yaml.safe_dump(
-            {
-                "gallery": {
-                    "input_path": str(root),
-                    "output_path": str(out),
-                    "photo_sizes": [[40, 40]],
-                    "watermark": {"enable": False},
-                    "people": {"enable": True},
-                    "overwrite": True,
-                    "parallel_tasks": 4,
-                }
-            }
-        )
+    yaml_config = write_config(
+        tmp_path, root, out, photo_sizes=[[40, 40]], people={"enable": True}, overwrite=True, parallel_tasks=4
     )
-    yaml_config = YamlConfig(str(config_file))
     Config.init(yaml_config)
 
     Albums.instance().process_path(str(root), str(out), "/ext", yaml_config)
@@ -70,21 +53,7 @@ def test_face_detection_error_skips_only_that_photo(tmp_path, monkeypatch, capsy
         Image.new("RGB", (60, 48), "red").save(album / f"p{i}.jpg", xmp=XMP.format(i=i).encode())
     out = tmp_path / "out"
     out.mkdir()
-    config_file = tmp_path / "config.yml"
-    config_file.write_text(
-        yaml.safe_dump(
-            {
-                "gallery": {
-                    "input_path": str(root),
-                    "output_path": str(out),
-                    "photo_sizes": [[40, 40]],
-                    "watermark": {"enable": False},
-                    "parallel_tasks": 1,
-                }
-            }
-        )
-    )
-    yaml_config = YamlConfig(str(config_file))
+    yaml_config = write_config(tmp_path, root, out, photo_sizes=[[40, 40]])
     Config.init(yaml_config)
 
     original = People.detect_faces

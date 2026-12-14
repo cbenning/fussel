@@ -6,12 +6,11 @@ because the photos are processed in worker processes that need a picklable confi
 """
 
 import pytest
-import yaml
 from PIL import Image
 
-from fussel.fussel import YamlConfig
 from fussel.generator.config import Config
 from fussel.generator.generate import Albums
+from tests.helpers import write_config
 
 
 def make_tree(root, folders):
@@ -26,23 +25,7 @@ def run(tmp_path, albums_config):
     root = tmp_path / "in"
     out = tmp_path / "out"
     out.mkdir()
-    config_file = tmp_path / "config.yml"
-    config_file.write_text(
-        yaml.safe_dump(
-            {
-                "gallery": {
-                    "input_path": str(root),
-                    "output_path": str(out),
-                    "photo_sizes": [[40, 40]],
-                    "watermark": {"enable": False},
-                    "people": {"enable": False},
-                    "albums": albums_config,
-                    "parallel_tasks": 1,
-                }
-            }
-        )
-    )
-    yaml_config = YamlConfig(str(config_file))
+    yaml_config = write_config(tmp_path, photo_sizes=[[40, 40]], people={"enable": False}, albums=albums_config)
     Config.init(yaml_config)
     Albums.instance().process_path(str(root), str(out), "/ext", yaml_config)
     return {album.name: album for album in Albums.instance().albums.values()}
