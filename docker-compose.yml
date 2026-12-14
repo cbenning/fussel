@@ -23,7 +23,6 @@ services:
       # Processing options
       - PARALLEL_TASKS=${PARALLEL_TASKS:-4}
       - OVERWRITE=${OVERWRITE:-False}
-      - EXIF_TRANSPOSE=${EXIF_TRANSPOSE:-False}
       - ALLOW_DOWNLOAD=${ALLOW_DOWNLOAD:-True}
       - EXIF_GPS=${EXIF_GPS:-False}
 

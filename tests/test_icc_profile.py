@@ -24,10 +24,9 @@ def save_with_profile(path, mode="RGB"):
     return str(path)
 
 
-@pytest.mark.parametrize("transpose", [False, True])
 @pytest.mark.parametrize("ext", [f for f in ALL_FORMATS if f != ".gif"])
-def test_resized_copy_keeps_the_profile(tmp_path, ext, transpose):
-    init_config(**{"gallery.exif_transpose": transpose})
+def test_resized_copy_keeps_the_profile(tmp_path, ext):
+    init_config()
     _, out = process(tmp_path, save_with_profile(tmp_path / f"img{ext}"))
 
     with Image.open(out / resized_files(out)[0]) as resized:

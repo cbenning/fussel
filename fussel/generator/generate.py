@@ -664,16 +664,15 @@ class Photo:
                     "cannot be shown to be free of location data"
                 )
 
-        # Resize from the copy. Read the input itself when there is no copy, and when rotating by EXIF
-        # settings, which can come from metadata that the cleaned copy no longer has.
-        use_copy = has_original and (keep_gps or not Config.instance().exif_transpose)
-        resize_from = new_original_photo if use_copy else photo
+        # Resize from the copy, so the input is read only twice, which matters on a network share. The copy
+        # keeps the EXIF orientation. Without a copy, read the input itself.
+        resize_from = new_original_photo if has_original else photo
 
         try:
             with Image.open(resize_from) as im:
                 width, height = im.size
-                # EXIF orientations 5-8 are 90 degree rotations, so transposed output has width and height swapped
-                if Config.instance().exif_transpose and im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
+                # EXIF orientations 5-8 are 90 degree rotations, so the upright copies have width and height swapped
+                if im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
                     width, height = height, width
                 original_size = (width, height)
         except UnidentifiedImageError as e:
@@ -705,8 +704,8 @@ class Photo:
                 with Image.open(resize_from) as im:
                     # Keep the colour profile, or Display P3 and Adobe RGB photos change colour
                     icc_profile = im.info.get("icc_profile")
-                    if Config.instance().exif_transpose:
-                        im = ImageOps.exif_transpose(im)
+                    # Resized copies carry no EXIF orientation tag, so turn the pixels upright here
+                    im = ImageOps.exif_transpose(im)
                     im.thumbnail(new_size)
                     im.save(new_sub_photo, icc_profile=icc_profile)
                 # Pillow carries some metadata over to the resized copy

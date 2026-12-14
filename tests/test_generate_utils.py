@@ -124,7 +124,6 @@ class TestPhoto:
         mock_config.instance.return_value.overwrite = False
         mock_config.instance.return_value.watermark_enabled = False
         mock_config.instance.return_value.people_enabled = False
-        mock_config.instance.return_value.exif_transpose = False
         mock_config.instance.return_value.photo_sizes = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
 
         mock_exists.return_value = False
@@ -210,12 +209,11 @@ class TestPhoto:
         mock_image,
         mock_config,
     ):
-        """Test photo processing with watermark enabled and exif_transpose."""
+        """Test photo processing with watermark enabled."""
         mock_config.instance.return_value.overwrite = False
         mock_config.instance.return_value.watermark_enabled = True
         mock_config.instance.return_value.watermark_path = "/path/watermark.png"
         mock_config.instance.return_value.people_enabled = False
-        mock_config.instance.return_value.exif_transpose = True
         mock_config.instance.return_value.photo_sizes = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
 
         mock_exists.return_value = False
@@ -294,7 +292,6 @@ class TestPhoto:
         mock_config.instance.return_value.watermark_enabled = True
         mock_config.instance.return_value.watermark_path = "/path/watermark.png"
         mock_config.instance.return_value.people_enabled = False
-        mock_config.instance.return_value.exif_transpose = False
         mock_config.instance.return_value.photo_sizes = [(500, 500)]
 
         mock_extract.return_value = ".jpg"
@@ -360,7 +357,6 @@ class TestPhoto:
         mock_config.instance.return_value.overwrite = True
         mock_config.instance.return_value.watermark_enabled = False
         mock_config.instance.return_value.people_enabled = False
-        mock_config.instance.return_value.exif_transpose = False
         mock_config.instance.return_value.photo_sizes = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
 
         mock_exists.return_value = True  # File exists but overwrite=True
@@ -607,8 +603,7 @@ class TestPhotos:
         assert photos.photos[1] is p_valid
 
 
-@pytest.mark.parametrize("exif_transpose, expected_size", [(True, (300, 400)), (False, (400, 300))])
-def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpose, expected_size):
+def test_process_photo_dimensions_match_exif_orientation(tmp_path):
     """Reported width/height must match the aspect ratio of the generated thumbnail."""
     exif = Image.Exif()
     exif[274] = 6  # rotated 90 degrees
@@ -619,12 +614,11 @@ def test_process_photo_dimensions_match_exif_orientation(tmp_path, exif_transpos
             overwrite=True,
             watermark_enabled=False,
             people_enabled=False,
-            exif_transpose=exif_transpose,
             photo_sizes=[(200, 200)],
         )
         photo = Photo.process_photo("/ext", str(tmp_path / "photo.jpg"), "photo.jpg", "photo", str(tmp_path), None)
 
-    assert (photo.width, photo.height) == expected_size
+    assert (photo.width, photo.height) == (300, 400)
     with Image.open(tmp_path / os.path.basename(photo.src)) as thumb:
         assert (thumb.width > thumb.height) == (photo.width > photo.height)
 
@@ -638,7 +632,6 @@ def test_process_photo_src_set_is_keyed_by_width_with_custom_sizes(tmp_path):
             overwrite=True,
             watermark_enabled=False,
             people_enabled=False,
-            exif_transpose=False,
             photo_sizes=[(300, 300), (600, 600), (2000, 2000)],
         )
         photo = Photo.process_photo("/ext", str(tmp_path / "photo.jpg"), "photo.jpg", "photo", str(tmp_path), None)

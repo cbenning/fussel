@@ -16,10 +16,6 @@ gallery:
   # Default: <number_of_cores> / 2
   parallel_tasks: 1
 
-  # Attempt to orient the photo based on embedded EXIF data
-  # Default: exif_transpose: False
-  exif_transpose: False
-
   # Allow users to download original quality photos from the photo modal
   # When set to False, originals are not copied into the site at all (copies left by
   # an earlier run are deleted), the download button is hidden, and right-click save
