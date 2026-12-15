@@ -2,9 +2,33 @@ import React, { Component } from 'react';
 import './Collection.css';
 import { Scheduler } from './browser';
 import {
-  evenLabelTop, groupByMonth, labelTop, maxLabelsFor, pagePosition, selectLabels, thumbGeometry, trackHeight
+  TRACK_MARGIN, evenLabelTop, groupByMonth, labelTop, maxLabelsFor, pagePosition, selectLabels, thumbGeometry, trackHeight
 } from './timeline';
 
+const FIRST_MEASURE_DELAY = 500; // ms; lets the grid render its images first
+const REMEASURE_DELAY = 100; // ms; after the photos change or the window is resized
+const MEASURE_RETRY_DELAY = 200; // ms; while the grid has no images yet
+const MAX_MEASURE_TRIES = 15;
+
+const currentScrollTop = () => window.pageYOffset || document.documentElement.scrollTop;
+
+const photoCountText = (count) => `${count} photo${count !== 1 ? 's' : ''}`;
+
+function TimelineLabel({ month, top, onSelect }) {
+  return (
+    <button
+      className="timeline-label"
+      style={{ top: `${top}px` }}
+      onClick={() => onSelect(month)}
+      title={`${month.label} (${photoCountText(month.photoCount)})`}
+    >
+      {month.label}
+    </button>
+  );
+}
+
+// A track down the right edge of the photos view: a thumb that follows the page scroll, and
+// a label for some of the months. Clicking a label scrolls the page to that month.
 class TimelineScrollbar extends Component {
   constructor(props) {
     super(props);
@@ -13,176 +37,120 @@ class TimelineScrollbar extends Component {
       scrollHeight: 0,
       clientHeight: 0,
       navbarHeight: 0,
-      datePositions: [],
-      visibleLabels: []
+      labels: [] // months to label, each with its position on the page
     };
     this.timelineRef = React.createRef();
-    this.scrollTimeout = null;
-    this.rafId = null;
-    this.cachedHeaderHeight = null; // Cache header height to prevent recalculation
-    this.scheduler = new Scheduler(); // Delayed recalculations, cancelled on unmount
+    this.scheduler = new Scheduler(); // Delayed measuring and scroll updates, cancelled on unmount
+    this.scrollFrame = null;
+    this.resizeTimeout = null;
   }
 
   componentDidMount() {
-    // Cache header height immediately
-    this.cachedHeaderHeight = this.props.headerHeight;
-    // Initial scroll position update
     this.updateScrollPosition();
-    // Calculate positions after a short delay to ensure DOM is ready
-    this.scheduler.timeout(() => {
-      // Re-cache header height after DOM is ready
-      this.cachedHeaderHeight = this.props.headerHeight;
-      this.calculateDatePositions();
-      this.updateScrollPosition();
-    }, 500); // Increased delay to ensure images are loaded
-    this.setupScrollListener();
+    this.scheduler.timeout(this.refresh, FIRST_MEASURE_DELAY);
+    window.addEventListener('scroll', this.handleScroll, { passive: true });
     window.addEventListener('resize', this.handleResize);
   }
 
   componentDidUpdate(prevProps) {
-    if (prevProps.photos !== this.props.photos || 
-        prevProps.sortOrder !== this.props.sortOrder) {
-      // Delay to ensure DOM is ready
-      this.scheduler.timeout(() => {
-        this.calculateDatePositions();
-        this.updateScrollPosition();
-      }, 100);
-    }
-    // Update cached header height if it changed, but don't recalculate positions
-    if (prevProps.headerHeight !== this.props.headerHeight) {
-      this.cachedHeaderHeight = this.props.headerHeight;
+    if (prevProps.photos !== this.props.photos || prevProps.sortOrder !== this.props.sortOrder) {
+      this.scheduler.timeout(this.refresh, REMEASURE_DELAY);
     }
   }
 
   componentWillUnmount() {
-    this.removeScrollListener();
+    window.removeEventListener('scroll', this.handleScroll);
     window.removeEventListener('resize', this.handleResize);
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-    }
-    if (this.scrollTimeout) {
-      clearTimeout(this.scrollTimeout);
-    }
     this.scheduler.cancelAll();
   }
 
+  refresh = () => {
+    this.measureMonths();
+    this.updateScrollPosition();
+  }
+
   handleResize = () => {
-    if (this.scrollTimeout) {
-      clearTimeout(this.scrollTimeout);
-    }
-    this.scrollTimeout = setTimeout(() => {
-      this.calculateDatePositions();
-      this.updateScrollPosition();
-    }, 100);
+    this.scheduler.cancelTimeout(this.resizeTimeout);
+    this.resizeTimeout = this.scheduler.timeout(this.refresh, REMEASURE_DELAY);
   }
 
-  setupScrollListener = () => {
-    // Always use window scroll for the gallery
-    window.addEventListener('scroll', this.handleScroll, { passive: true });
-  }
-
-  removeScrollListener = () => {
-    window.removeEventListener('scroll', this.handleScroll);
-  }
-
+  // Scrolling only moves the thumb: where the months are on the page does not change
   handleScroll = () => {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-    }
-    this.rafId = requestAnimationFrame(() => {
-      // Only update scroll position, don't recalculate date positions
-      this.updateScrollPosition();
-    });
+    this.scheduler.cancelFrame(this.scrollFrame);
+    this.scrollFrame = this.scheduler.frame(this.updateScrollPosition);
   }
 
   updateScrollPosition = () => {
-    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.scrollHeight;
-    const clientHeight = window.innerHeight;
-    
-    // Get navbar height
     const navbar = document.querySelector('.navbar');
-    const navbarHeight = navbar ? navbar.getBoundingClientRect().height : 0;
 
     this.setState({
-      scrollTop,
-      scrollHeight,
-      clientHeight,
-      navbarHeight
+      scrollTop: currentScrollTop(),
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: window.innerHeight,
+      navbarHeight: navbar ? navbar.getBoundingClientRect().height : 0
     });
   }
 
-  calculateDatePositions = () => {
+  measureMonths = () => {
     const months = groupByMonth(this.props.photos || []);
 
     if (months.length === 0) {
-      this.setState({ datePositions: [], visibleLabels: [] });
+      this.setState({ labels: [] });
       return;
     }
 
-    // Wait for images to be rendered, then calculate positions
-    // Use multiple requestAnimationFrame calls to ensure layout is complete
-    const tryCalculate = (attempt = 0) => {
-      this.scheduler.frame(() => {
-        this.scheduler.frame(() => {
-          // Grid images carry data-photo-index. Do not fall back to DOM order:
-          // the masonry layout is column-major, so DOM order is not photo order.
-          const galleryImages = document.querySelectorAll('img[data-photo-index]');
-
-          if (galleryImages.length === 0 && attempt < 15) {
-            // Images not ready yet, try again after a short delay
-            this.scheduler.timeout(() => tryCalculate(attempt + 1), 200);
-            return;
-          }
-
-          if (galleryImages.length === 0) {
-            // Give up after attempts
-            return;
-          }
-
-          const { headerHeight } = this.props;
-          const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-          // Use cached header height for consistency
-          const effectiveHeaderHeight = this.cachedHeaderHeight !== null ? this.cachedHeaderHeight : (headerHeight || 0);
-
-          const datePositions = [];
-          months.forEach((month) => {
-            const firstPhotoImage = Array.from(galleryImages).find(img => {
-              const photoIndex = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
-              return photoIndex === month.firstIndex;
-            });
-
-            if (firstPhotoImage) {
-              const imageTop = firstPhotoImage.getBoundingClientRect().top;
-              datePositions.push({ ...month, position: pagePosition(imageTop, scrollTop, effectiveHeaderHeight) });
-            }
-          });
-
-          datePositions.sort((a, b) => a.position - b.position);
-
-          // Select visible labels based on available space
-          const track = this.timelineRef.current?.clientHeight || window.innerHeight;
-          const visibleLabels = selectLabels(datePositions, maxLabelsFor(track));
-
-          this.setState({ datePositions, visibleLabels });
-        });
-      });
-    };
-
-    tryCalculate();
+    this.measureAfterLayout(months, 0);
   }
 
-  handleLabelClick = (datePosition) => {
-    // Simply scroll to the position where this date's photos are
-    // The label is already positioned where the scroll indicator will be for this scroll position
-    window.scrollTo({
-      top: datePosition.position,
-      behavior: 'smooth'
+  // Wait two animation frames so the layout is complete, then measure.
+  // The grid may not have its images yet, so try again a few times.
+  measureAfterLayout = (months, attempt) => {
+    this.scheduler.frame(() => {
+      this.scheduler.frame(() => {
+        // Grid images carry data-photo-index. Do not fall back to DOM order:
+        // the masonry layout is column-major, so DOM order is not photo order.
+        const images = document.querySelectorAll('img[data-photo-index]');
+
+        if (images.length === 0) {
+          if (attempt < MAX_MEASURE_TRIES) {
+            this.scheduler.timeout(() => this.measureAfterLayout(months, attempt + 1), MEASURE_RETRY_DELAY);
+          }
+          return;
+        }
+
+        this.setState({ labels: this.labelsFor(months, images) });
+      });
     });
   }
 
+  // The months whose first photo is in the grid, each with its position on the page, thinned to fit
+  labelsFor(months, images) {
+    const imageByIndex = new Map();
+    images.forEach((img) => {
+      const index = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
+      if (!imageByIndex.has(index)) imageByIndex.set(index, img);
+    });
+
+    const scrollTop = currentScrollTop();
+    const { headerHeight } = this.props;
+    const positioned = months
+      .filter((month) => imageByIndex.has(month.firstIndex))
+      .map((month) => {
+        const imageTop = imageByIndex.get(month.firstIndex).getBoundingClientRect().top;
+        return { ...month, position: pagePosition(imageTop, scrollTop, headerHeight) };
+      })
+      .sort((a, b) => a.position - b.position);
+
+    const track = this.timelineRef.current?.clientHeight || window.innerHeight;
+    return selectLabels(positioned, maxLabelsFor(track));
+  }
+
+  handleLabelClick = (month) => {
+    window.scrollTo({ top: month.position, behavior: 'smooth' });
+  }
+
   render() {
-    const { scrollTop, scrollHeight, clientHeight, navbarHeight, visibleLabels } = this.state;
+    const { scrollTop, scrollHeight, clientHeight, navbarHeight, labels } = this.state;
     const { photos } = this.props;
 
     // Always render if we have photos, even if scroll calculations aren't ready yet
@@ -190,65 +158,31 @@ class TimelineScrollbar extends Component {
       return null;
     }
 
-    const timelineTop = navbarHeight;
     const track = trackHeight(clientHeight, navbarHeight);
-
-    // If scrollHeight isn't calculated yet, show a minimal timeline
-    if (!scrollHeight || scrollHeight <= clientHeight) {
-      return (
-        <div
-          ref={this.timelineRef}
-          className="timeline-scrollbar"
-          style={{ top: `${timelineTop}px`, bottom: '0' }}
-        >
-          <div className="timeline-track" style={{ height: `${track}px` }}>
-            {visibleLabels.map((label, index) => (
-              <button
-                key={label.key}
-                className="timeline-label"
-                style={{
-                  top: `${evenLabelTop(index, visibleLabels.length, track)}px`
-                }}
-                onClick={() => this.handleLabelClick(label)}
-                title={`${label.label} (${label.photoCount} photo${label.photoCount !== 1 ? 's' : ''})`}
-              >
-                {label.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-
     const page = { scrollTop, scrollHeight, clientHeight };
-    const thumb = thumbGeometry(page, track);
+    // Until the page is known to be taller than the window there is no thumb,
+    // and the labels are spread evenly down the track
+    const scrollable = scrollHeight > clientHeight;
+    const thumb = scrollable ? thumbGeometry(page, track) : null;
+    const trackStyle = scrollable
+      ? { height: `${track}px`, marginTop: `${TRACK_MARGIN / 2}px`, marginBottom: `${TRACK_MARGIN / 2}px` }
+      : { height: `${track}px` };
 
     return (
       <div
         ref={this.timelineRef}
         className="timeline-scrollbar"
-        style={{ top: `${timelineTop}px`, bottom: '0' }}
+        style={{ top: `${navbarHeight}px`, bottom: '0' }}
       >
-        <div className="timeline-track" style={{ height: `${track}px`, marginTop: '20px', marginBottom: '20px' }}>
-          <div
-            className="timeline-thumb"
-            style={{
-              top: `${thumb.top}px`,
-              height: `${thumb.height}px`
-            }}
-          />
-          {visibleLabels.map((label) => (
-            <button
-              key={label.key}
-              className="timeline-label"
-              style={{
-                top: `${labelTop(label.position, page, track)}px`
-              }}
-              onClick={() => this.handleLabelClick(label)}
-              title={`${label.label} (${label.photoCount} photo${label.photoCount !== 1 ? 's' : ''})`}
-            >
-              {label.label}
-            </button>
+        <div className="timeline-track" style={trackStyle}>
+          {thumb && <div className="timeline-thumb" style={{ top: `${thumb.top}px`, height: `${thumb.height}px` }} />}
+          {labels.map((month, index) => (
+            <TimelineLabel
+              key={month.key}
+              month={month}
+              top={scrollable ? labelTop(month.position, page, track) : evenLabelTop(index, labels.length, track)}
+              onSelect={this.handleLabelClick}
+            />
           ))}
         </div>
       </div>

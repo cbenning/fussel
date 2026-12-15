@@ -23,6 +23,17 @@ export class Scheduler {
     return id;
   }
 
+  // Cancel one timeout or frame; an id that is missing or already done is ignored
+  cancelTimeout(id) {
+    clearTimeout(id);
+    this.timers.delete(id);
+  }
+
+  cancelFrame(id) {
+    cancelAnimationFrame(id);
+    this.frames.delete(id);
+  }
+
   cancelAll() {
     this.timers.forEach((id) => clearTimeout(id));
     this.frames.forEach((id) => cancelAnimationFrame(id));
