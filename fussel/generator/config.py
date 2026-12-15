@@ -12,6 +12,9 @@ DEFAULT_OUTPUT_PATH = "site/"
 DEFAULT_SITE_TITLE = "Fussel Gallery"
 DEFAULT_PEOPLE_MANIFEST_PHOTOS = 6
 DEFAULT_PHOTO_SIZES = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
+DEFAULT_HTTP_ROOT = "/"
+DEFAULT_PHOTOS_SORT_BY = "date"
+DEFAULT_PHOTOS_SORT_ORDER = "desc"
 
 
 def resolve_watermark_path(path):
@@ -54,8 +57,6 @@ def get_bool(yaml_config, key, default):
 
 
 class Config(Singleton):
-    _yaml_config = None
-
     # Set by init(). Declared here so type checkers and editors know the attribute names and types.
     input_photos_dir: str
     people_enabled: bool
@@ -82,7 +83,6 @@ class Config(Singleton):
     @classmethod
     def init(cls, yaml_config):
         instance = cls.__new__(cls)
-        cls._yaml_config = yaml_config
         cls._populate_instance(instance, yaml_config)
         cls._instance = instance
 
@@ -108,25 +108,23 @@ class Config(Singleton):
         )
         instance.overwrite = get_bool(yaml_config, "gallery.overwrite", False)
         instance.output_path = os.path.abspath(str(yaml_config.getKey("gallery.output_path", DEFAULT_OUTPUT_PATH)))
-        instance.http_root = str(yaml_config.getKey("site.http_root", "/"))
+        instance.http_root = str(yaml_config.getKey("site.http_root", DEFAULT_HTTP_ROOT))
         instance.site_name = str(yaml_config.getKey("site.title", DEFAULT_SITE_TITLE))
         instance.supported_extensions = (".avif", ".jpg", ".jpeg", ".gif", ".png", ".webp")
 
-        _parallel_tasks = (os.cpu_count() or 2) / 2
-        if _parallel_tasks < 1:
-            _parallel_tasks = 1
-        instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", _parallel_tasks))
+        default_parallel_tasks = max(1, (os.cpu_count() or 2) // 2)
+        instance.parallel_tasks = int(yaml_config.getKey("gallery.parallel_tasks", default_parallel_tasks))
 
         # Only true publishes locations: a quoted "false" must not count as set
         instance.exif_gps = str(yaml_config.getKey("gallery.exif.gps", False)).strip().lower() == "true"
 
         instance.allow_download = get_bool(yaml_config, "gallery.allow_download", True)
 
-        instance.photos_sort_by = str(yaml_config.getKey("gallery.photos.sort_by", "date"))
-        instance.photos_sort_order = str(yaml_config.getKey("gallery.photos.sort_order", "desc"))
+        instance.photos_sort_by = str(yaml_config.getKey("gallery.photos.sort_by", DEFAULT_PHOTOS_SORT_BY))
+        instance.photos_sort_order = str(yaml_config.getKey("gallery.photos.sort_order", DEFAULT_PHOTOS_SORT_ORDER))
 
-        _raw_sizes = yaml_config.getKey("gallery.photo_sizes", None)
-        if _raw_sizes:
-            instance.photo_sizes = [tuple(s) for s in _raw_sizes]
+        raw_sizes = yaml_config.getKey("gallery.photo_sizes", None)
+        if raw_sizes:
+            instance.photo_sizes = [tuple(size) for size in raw_sizes]
         else:
             instance.photo_sizes = DEFAULT_PHOTO_SIZES
