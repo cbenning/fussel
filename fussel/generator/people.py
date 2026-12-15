@@ -39,6 +39,51 @@ class Person:
         return self.src is not None
 
 
+def _faces_in_packet(packet, photo_path):
+    """Yield each Face tagged in an XMP packet. Areas that are not valid are reported and skipped."""
+    soup = parse_xmp_soup(packet)
+    # MWG regions come in two serializations: attributes on rdf:Description,
+    # or child elements inside rdf:li (rdf:parseType="Resource").
+    candidates = soup.find_all("rdf:description") or soup.find_all("description")
+    candidates += soup.find_all("rdf:li")
+    for desc in candidates:
+        desc_type = region_field(desc, "type")
+        name = region_field(desc, "name")
+        areas = _region_areas(desc)
+
+        # Process Face regions, or untyped regions with a name and areas (some writers omit the type)
+        if desc_type == "Face" or (not desc_type and name and areas):
+            for area in areas:
+                w, h, x, y = _area_values(area)
+                if not is_valid_face_area(w, h, x, y):
+                    print(
+                        f"[yellow]Ignoring face area[/yellow] of [cyan]{escape(name)}[/cyan] in "
+                        f"[magenta]{escape(str(photo_path))}[/magenta]: "
+                        f"w={escape(str(w))} h={escape(str(h))} x={escape(str(x))} y={escape(str(y))}"
+                    )
+                    continue
+                yield Face(name=name, geometry=FaceGeometry(w=w, h=h, x=x, y=y))
+
+
+def _region_areas(desc):
+    """The mwg-rs:area elements of a region, with or without the prefix: its direct children, else any inside it."""
+    return (
+        desc.find_all("mwg-rs:area", recursive=False)
+        or desc.find_all("area", recursive=False)
+        or desc.find_all("mwg-rs:area")
+        or desc.find_all("area")
+    )
+
+
+def _area_values(area):
+    """The (w, h, x, y) of an area, as the text it was written with. Missing values are empty."""
+
+    def value(field):
+        return area.get(f"starea:{field}") or area.get(field) or ""
+
+    return value("w"), value("h"), value("x"), value("y")
+
+
 class People:
     _instance = None
 
@@ -139,45 +184,11 @@ class People:
         with Image.open(photo_path) as im:
             for packet in iter_xmp_packets(im):
                 try:
-                    soup = parse_xmp_soup(packet)
-                    # MWG regions come in two serializations: attributes on rdf:Description,
-                    # or child elements inside rdf:li (rdf:parseType="Resource").
-                    candidates = soup.find_all("rdf:description") or soup.find_all("description")
-                    candidates += soup.find_all("rdf:li")
-                    for desc in candidates:
-                        desc_type = region_field(desc, "type")
-                        name = region_field(desc, "name")
-
-                        # Find areas (try both namespace formats and recursive search)
-                        areas = desc.find_all("mwg-rs:area", recursive=False)
-                        if not areas:
-                            areas = desc.find_all("area", recursive=False)
-                        if not areas:
-                            areas = desc.find_all("mwg-rs:area")
-                            if not areas:
-                                areas = desc.find_all("area")
-
-                        # Process Face regions, or untyped regions with a name and areas (some writers omit the type)
-                        if desc_type == "Face" or (not desc_type and name and areas):
-                            for area in areas:
-                                # Get area attributes (try both namespace formats)
-                                w = area.get("starea:w") or area.get("w") or ""
-                                h = area.get("starea:h") or area.get("h") or ""
-                                x = area.get("starea:x") or area.get("x") or ""
-                                y = area.get("starea:y") or area.get("y") or ""
-
-                                # Only add if we have valid coordinates and haven't seen this face before
-                                if not is_valid_face_area(w, h, x, y):
-                                    print(
-                                        f"[yellow]Ignoring face area[/yellow] of [cyan]{escape(name)}[/cyan] in "
-                                        f"[magenta]{escape(str(photo_path))}[/magenta]: "
-                                        f"w={escape(str(w))} h={escape(str(h))} x={escape(str(x))} y={escape(str(y))}"
-                                    )
-                                    continue
-                                face_key = (name, x, y)
-                                if face_key not in seen_faces:
-                                    seen_faces.add(face_key)
-                                    faces.append(Face(name=name, geometry=FaceGeometry(w=w, h=h, x=x, y=y)))
+                    for face in _faces_in_packet(packet, photo_path):
+                        face_key = (face.name, face.geometry.x, face.geometry.y)
+                        if face_key not in seen_faces:
+                            seen_faces.add(face_key)
+                            faces.append(face)
                 except Exception:
                     # One bad packet must not break face detection for the photo
                     continue
