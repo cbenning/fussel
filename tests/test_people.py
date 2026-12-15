@@ -1,12 +1,12 @@
 """
-Tests for People class in fussel.generator.generate module.
+Tests for People class in fussel.generator.people module.
 """
 
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-from fussel.generator.generate import Face, FaceGeometry, People, Person
+from fussel.generator.people import Face, FaceGeometry, People, Person
 
 
 class TestPeopleSingleton:
@@ -37,9 +37,9 @@ class TestPeopleSingleton:
 class TestPeopleDetectFaces:
     """Tests for People.detect_faces method."""
 
-    @patch("fussel.generator.generate.People.extract_faces")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.find_unique_slug")
+    @patch("fussel.generator.people.People.extract_faces")
+    @patch("fussel.generator.people.Image")
+    @patch("fussel.generator.people.find_unique_slug")
     def test_detect_faces_new_person(self, mock_find_slug, mock_image, mock_extract):
         """Test detecting faces for a new person."""
         people = People.instance()
@@ -74,8 +74,8 @@ class TestPeopleDetectFaces:
         assert people.people["John Doe"].name == "John Doe"
         assert people.people["John Doe"].slug == "john-doe"
 
-    @patch("fussel.generator.generate.People.extract_faces")
-    @patch("fussel.generator.generate.Image")
+    @patch("fussel.generator.people.People.extract_faces")
+    @patch("fussel.generator.people.Image")
     def test_detect_faces_existing_person(self, mock_image, mock_extract):
         """Test detecting faces for an existing person."""
         people = People.instance()
@@ -111,8 +111,8 @@ class TestPeopleDetectFaces:
         assert len(existing_person.photos) == 1
         assert existing_person.photos[0] == mock_photo
 
-    @patch("fussel.generator.generate.People.extract_faces")
-    @patch("fussel.generator.generate.find_unique_slug")
+    @patch("fussel.generator.people.People.extract_faces")
+    @patch("fussel.generator.people.find_unique_slug")
     def test_detect_faces_person_with_thumbnail(self, mock_find_slug, mock_extract):
         """Test detecting faces for person who already has thumbnail (should skip thumbnail creation)."""
         people = People.instance()
@@ -145,7 +145,7 @@ class TestPeopleDetectFaces:
         # find_unique_slug should not be called for existing person
         mock_find_slug.assert_not_called()
 
-    @patch("fussel.generator.generate.People.extract_faces")
+    @patch("fussel.generator.people.People.extract_faces")
     def test_person_tagged_twice_in_one_photo_lists_the_photo_once(self, mock_extract):
         """Two face boxes for the same person are both kept on the photo, but the person gets the photo once."""
         people = People.instance()
@@ -178,8 +178,8 @@ class TestFaceThumbnailUrl:
             ),
         ],
     )
-    @patch("fussel.generator.generate.People.extract_faces")
-    @patch("fussel.generator.generate.Image")
+    @patch("fussel.generator.people.People.extract_faces")
+    @patch("fussel.generator.people.Image")
     def test_face_crop_uses_photo_slug_and_quoted_url(self, mock_image, mock_extract, external_path, url_path):
         mock_extract.return_value = [
             Face(name="Ada Lovelace", geometry=FaceGeometry(w="0.2", h="0.3", x="0.5", y="0.5"))
@@ -204,8 +204,8 @@ class TestFaceThumbnailUrl:
         assert person.src == url_path + "/face_ada-lovelace_my-photo-1-jpg.jpg"
 
     @pytest.mark.parametrize("name, slug", [("Original", "original"), ("600x400", "600x400")])
-    @patch("fussel.generator.generate.People.extract_faces")
-    @patch("fussel.generator.generate.Image")
+    @patch("fussel.generator.people.People.extract_faces")
+    @patch("fussel.generator.people.Image")
     def test_face_crop_never_shares_a_name_with_another_copy(self, mock_image, mock_extract, name, slug):
         """A person called "Original" or named like a size must not overwrite the original or a resized copy."""
         mock_extract.return_value = [Face(name=name, geometry=FaceGeometry(w="0.2", h="0.3", x="0.5", y="0.5"))]
@@ -239,7 +239,7 @@ class TestPeopleExtractFaces:
         mock_img = MagicMock()
         del mock_img.applist  # Remove applist attribute
 
-        with patch("fussel.generator.generate.Image") as mock_image:
+        with patch("fussel.generator.people.Image") as mock_image:
             mock_image.open.return_value.__enter__.return_value = mock_img
             mock_image.open.return_value.__exit__.return_value = None
 
@@ -264,7 +264,7 @@ class TestPeopleExtractFaces:
         xmp_bytes = bytes("\x00http://ns.adobe.com/xap/1.0/\x00" + xmp_body, "utf-8")
         mock_img.applist = [("APP1", xmp_bytes)]
 
-        with patch("fussel.generator.generate.Image") as mock_image:
+        with patch("fussel.generator.people.Image") as mock_image:
             mock_image.open.return_value.__enter__.return_value = mock_img
             mock_image.open.return_value.__exit__.return_value = None
 
@@ -293,7 +293,7 @@ class TestPeopleExtractFaces:
         xmp_bytes = bytes("\x00http://ns.adobe.com/xap/1.0/\x00" + xmp_body, "utf-8")
         mock_img.applist = [("APP1", xmp_bytes)]
 
-        with patch("fussel.generator.generate.Image") as mock_image:
+        with patch("fussel.generator.people.Image") as mock_image:
             mock_image.open.return_value.__enter__.return_value = mock_img
             mock_image.open.return_value.__exit__.return_value = None
 
@@ -318,7 +318,7 @@ class TestPeopleExtractFaces:
         xmp_bytes = bytes("\x00http://ns.adobe.com/xap/1.0/\x00" + xmp_body, "utf-8")
         mock_img.applist = [("APP1", xmp_bytes)]
 
-        with patch("fussel.generator.generate.Image") as mock_image:
+        with patch("fussel.generator.people.Image") as mock_image:
             mock_image.open.return_value.__enter__.return_value = mock_img
             mock_image.open.return_value.__exit__.return_value = None
 
@@ -335,7 +335,7 @@ class TestPeopleExtractFaces:
         # Invalid segment that will cause ValueError
         mock_img.applist = [("APP1", b"invalid data without null byte")]
 
-        with patch("fussel.generator.generate.Image") as mock_image:
+        with patch("fussel.generator.people.Image") as mock_image:
             mock_image.open.return_value.__enter__.return_value = mock_img
             mock_image.open.return_value.__exit__.return_value = None
 

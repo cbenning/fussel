@@ -8,7 +8,8 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Person, Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
+from fussel.generator.generate import Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
+from fussel.generator.people import Person
 
 
 class TestSimpleEncoder:

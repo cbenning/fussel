@@ -11,7 +11,8 @@ import os
 from PIL import Image
 
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums, People
+from fussel.generator.generate import Albums
+from fussel.generator.people import People
 from tests.helpers import write_config
 
 PHOTO_COUNT = 200  # well beyond what fits in the queue's pipe buffer
