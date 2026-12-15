@@ -10,8 +10,8 @@ import os
 
 from PIL import Image
 
+from fussel.generator.albums import Albums
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums
 from fussel.generator.people import People
 from tests.helpers import write_config
 

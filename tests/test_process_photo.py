@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from fussel.generator.generate import _init_worker
+from fussel.generator.albums import _init_worker
 from fussel.generator.photo import Photo, PhotoProcessingFailure, process_photo_job
 
 
@@ -72,7 +72,7 @@ class TestInitWorker:
     def test_init_worker_initializes_config(self):
         mock_yaml_config = Mock()
 
-        with patch("fussel.generator.generate.Config") as mock_config_class:
+        with patch("fussel.generator.albums.Config") as mock_config_class:
             _init_worker(mock_yaml_config)
 
             mock_config_class.init.assert_called_once_with(mock_yaml_config)
