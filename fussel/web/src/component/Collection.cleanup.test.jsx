@@ -5,7 +5,8 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
-import Collection, { FaceTagOverlay } from './Collection';
+import Collection from './Collection';
+import FaceTagOverlay from './FaceTagOverlay';
 import TimelineScrollbar from './TimelineScrollbar';
 
 const swiperProps = vi.hoisted(() => ({ current: null }));
