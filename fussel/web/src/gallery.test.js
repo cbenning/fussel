@@ -4,16 +4,19 @@ const files = {
   site: { site_name: 'Test' },
   albums: { a: { name: 'A' } },
   people: {},
-  photos: [{ slug: 'p' }],
+  photos: [{ slug: 'p' }]
 };
 
 describe('loadGallery', () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.stubGlobal('fetch', vi.fn(async (url) => {
-      const name = url.split('/').pop().replace('.json', '');
-      return { ok: true, status: 200, json: async () => files[name] };
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const name = url.split('/').pop().replace('.json', '');
+        return { ok: true, status: 200, json: async () => files[name] };
+      })
+    );
   });
 
   it('fetches the data files relative to the page and updates the exports', async () => {

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import Icon from "./Icon";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
 
 // The people to list: those matching the search, with the selected ones first
 function listedPeople(people, search, selected) {
   const query = search.toLowerCase();
   const matching = Object.keys(people)
-    .map(slug => ({ slug, name: people[slug].name }))
+    .map((slug) => ({ slug, name: people[slug].name }))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .filter(person => !query || person.name.toLowerCase().includes(query));
+    .filter((person) => !query || person.name.toLowerCase().includes(query));
   return [
-    ...matching.filter(person => selected.includes(person.slug)),
-    ...matching.filter(person => !selected.includes(person.slug)),
+    ...matching.filter((person) => selected.includes(person.slug)),
+    ...matching.filter((person) => !selected.includes(person.slug))
   ];
 }
 
@@ -65,19 +65,14 @@ export default function PeopleFilter({ people, selected, onToggle }) {
       >
         {selected.length === 0
           ? 'Select people...'
-          : `${selected.length} ${selected.length === 1 ? 'person' : 'people'} selected`
-        }
+          : `${selected.length} ${selected.length === 1 ? 'person' : 'people'} selected`}
         <span style={{ position: 'absolute', right: '0.625em', top: '50%', transform: 'translateY(-50%)' }}>
           <Icon name={`chevron-${open ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }} />
         </span>
       </button>
       {open && (
         // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the click only stops the page-level outside-click handler
-        <div
-          className="people-filter-dropdown-menu"
-          tabIndex={-1}
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="people-filter-dropdown-menu" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
           <div className="people-filter-search">
             <input
               type="text"

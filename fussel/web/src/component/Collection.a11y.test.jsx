@@ -6,14 +6,32 @@ import { HashRouter } from 'react-router';
 import Collection from './Collection';
 
 vi.mock('../gallery.js', () => {
-  const beach = { name: 'Beach Photo', slug: 'beach-photo', src: '/beach.jpg', thumb: '/beach-500.jpg', srcSet: {}, width: 800, height: 600, faces: [] };
-  const mountain = { name: 'Mountain Photo', slug: 'mountain-photo', src: '/mountain.jpg', thumb: '/mountain-500.jpg', srcSet: {}, width: 800, height: 600, faces: [] };
+  const beach = {
+    name: 'Beach Photo',
+    slug: 'beach-photo',
+    src: '/beach.jpg',
+    thumb: '/beach-500.jpg',
+    srcSet: {},
+    width: 800,
+    height: 600,
+    faces: []
+  };
+  const mountain = {
+    name: 'Mountain Photo',
+    slug: 'mountain-photo',
+    src: '/mountain.jpg',
+    thumb: '/mountain-500.jpg',
+    srcSet: {},
+    width: 800,
+    height: 600,
+    faces: []
+  };
   return {
     albums_data: {
       'vacation-2024': { name: 'Vacation 2024', slug: 'vacation-2024', photos: [beach, mountain] }
     },
     people_data: {
-      'ada': { name: 'Ada', slug: 'ada', photos: [] }
+      ada: { name: 'Ada', slug: 'ada', photos: [] }
     },
     photos_data: [beach, mountain],
     site_data: {}
@@ -21,7 +39,11 @@ vi.mock('../gallery.js', () => {
 });
 
 vi.mock('swiper/react', () => ({
-  Swiper: ({ children, className }) => <div className={className} data-testid="swiper">{children}</div>,
+  Swiper: ({ children, className }) => (
+    <div className={className} data-testid="swiper">
+      {children}
+    </div>
+  ),
   SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>
 }));
 
@@ -37,7 +59,11 @@ vi.mock('react-photo-album/masonry.css', () => ({}));
 vi.mock('react-modal', () => {
   const MockModal = ({ isOpen, children, contentLabel }) => {
     if (!isOpen) return null;
-    return <div role="dialog" aria-label={contentLabel}>{children}</div>;
+    return (
+      <div role="dialog" aria-label={contentLabel}>
+        {children}
+      </div>
+    );
   };
   MockModal.setAppElement = vi.fn();
   return { default: MockModal };
@@ -45,18 +71,21 @@ vi.mock('react-modal', () => {
 
 const mockNavigate = vi.fn();
 vi.mock('./withRouter', () => ({
-  default: (Component) => function WrappedComponent(props) {
-    return <Component {...props} navigate={mockNavigate} />;
-  }
+  default: (Component) =>
+    function WrappedComponent(props) {
+      return <Component {...props} navigate={mockNavigate} />;
+    }
 }));
 
-const renderCollection = (params) => render(
-  <HashRouter>
-    <Collection params={params} />
-  </HashRouter>
-);
+const renderCollection = (params) =>
+  render(
+    <HashRouter>
+      <Collection params={params} />
+    </HashRouter>
+  );
 
-const openViewer = () => renderCollection({ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' });
+const openViewer = () =>
+  renderCollection({ collectionType: 'albums', collection: 'vacation-2024', image: 'beach-photo' });
 
 describe('Collection accessibility', () => {
   beforeEach(() => {

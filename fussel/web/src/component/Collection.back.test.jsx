@@ -27,13 +27,13 @@ vi.mock('../gallery.js', () => {
     width: 800,
     height: 600,
     date: '2024-01-01T00:00:00',
-    faces: [{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }],
+    faces: [{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }]
   });
   return {
     site_data: { site_name: 'Test', albums_enabled: true, people_enabled: true, photos_enabled: true },
     albums_data: { trip: { name: 'Trip', slug: 'trip', photos: [photo('one'), photo('two')] } },
     people_data: { ada: { name: 'Ada', slug: 'ada', photos: [photo('two')] } },
-    photos_data: [photo('one'), photo('two')],
+    photos_data: [photo('one'), photo('two')]
   };
 });
 
@@ -46,7 +46,7 @@ vi.mock('react-photo-album', () => ({
         </button>
       ))}
     </div>
-  ),
+  )
 }));
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
@@ -180,9 +180,14 @@ describe('Back after following a link out of the viewer', () => {
   });
 
   it.each([
-    ['person link in the info panel', '/collections/albums/trip', () => clickInfoLink('Ada'), '#/collections/people/ada'],
+    [
+      'person link in the info panel',
+      '/collections/albums/trip',
+      () => clickInfoLink('Ada'),
+      '#/collections/people/ada'
+    ],
     ['face tag label', '/collections/albums/trip', clickFaceTag, '#/collections/people/ada'],
-    ['album link in the info panel', '/collections/photos', () => clickInfoLink('Trip'), '#/collections/albums/trip'],
+    ['album link in the info panel', '/collections/photos', () => clickInfoLink('Trip'), '#/collections/albums/trip']
   ])('returns to the grid after the %s', async (_, start, follow, target) => {
     await openSecondPhoto(start);
 

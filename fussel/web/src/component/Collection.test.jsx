@@ -62,11 +62,19 @@ vi.mock('swiper/react', () => ({
   Swiper: ({ children, className, pagination, onSwiper, onSlideChange }) => {
     swiperState.onSlideChange = onSlideChange;
     // Like the real Swiper, hand the instance to onSwiper once mounted.
-    React.useEffect(() => { onSwiper?.({ slideTo() {}, slides: [], activeIndex: swiperState.activeIndex }); }, []);
-    return <div className={className} data-testid="swiper" data-pagination={pagination?.type}>{children}</div>;
+    React.useEffect(() => {
+      onSwiper?.({ slideTo() {}, slides: [], activeIndex: swiperState.activeIndex });
+    }, []);
+    return (
+      <div className={className} data-testid="swiper" data-pagination={pagination?.type}>
+        {children}
+      </div>
+    );
   },
   SwiperSlide: ({ children, slug, 'data-hash': dataHash }) => (
-    <div data-testid="swiper-slide" data-slug={slug} data-hash={dataHash}>{children}</div>
+    <div data-testid="swiper-slide" data-slug={slug} data-hash={dataHash}>
+      {children}
+    </div>
   )
 }));
 
@@ -88,7 +96,11 @@ vi.mock('react-photo-album/masonry.css', () => ({}));
 vi.mock('react-modal', () => {
   const MockModal = ({ isOpen, children, onRequestClose, style }) => {
     if (!isOpen) return null;
-    return <div data-testid="modal" onClick={onRequestClose} style={style}>{children}</div>;
+    return (
+      <div data-testid="modal" onClick={onRequestClose} style={style}>
+        {children}
+      </div>
+    );
   };
   MockModal.setAppElement = vi.fn();
   return { default: MockModal };
@@ -183,11 +195,13 @@ describe('Collection', () => {
   it('should render modal when image param is provided', () => {
     render(
       <HashRouter>
-        <Collection params={{ 
-          collectionType: 'albums', 
-          collection: 'vacation-2024',
-          image: 'beach-photo'
-        }} />
+        <Collection
+          params={{
+            collectionType: 'albums',
+            collection: 'vacation-2024',
+            image: 'beach-photo'
+          }}
+        />
       </HashRouter>
     );
 
@@ -198,11 +212,13 @@ describe('Collection', () => {
   it('should render Swiper in modal when open', () => {
     render(
       <HashRouter>
-        <Collection params={{ 
-          collectionType: 'albums', 
-          collection: 'vacation-2024',
-          image: 'beach-photo'
-        }} />
+        <Collection
+          params={{
+            collectionType: 'albums',
+            collection: 'vacation-2024',
+            image: 'beach-photo'
+          }}
+        />
       </HashRouter>
     );
 
@@ -216,11 +232,13 @@ describe('Collection', () => {
   it('should close modal when close button is clicked', () => {
     render(
       <HashRouter>
-        <Collection params={{ 
-          collectionType: 'albums', 
-          collection: 'vacation-2024',
-          image: 'beach-photo'
-        }} />
+        <Collection
+          params={{
+            collectionType: 'albums',
+            collection: 'vacation-2024',
+            image: 'beach-photo'
+          }}
+        />
       </HashRouter>
     );
 
@@ -294,8 +312,7 @@ function trackListeners() {
     if (!ids.has(fn)) ids.set(fn, ++nextId);
     return ids.get(fn);
   };
-  const keyOf = (type, fn, opts) =>
-    `${type}|${typeof opts === 'boolean' ? opts : !!(opts?.capture)}|${idOf(fn)}`;
+  const keyOf = (type, fn, opts) => `${type}|${typeof opts === 'boolean' ? opts : !!opts?.capture}|${idOf(fn)}`;
   const add = EventTarget.prototype.addEventListener;
   const remove = EventTarget.prototype.removeEventListener;
   vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, fn, opts) {
@@ -348,7 +365,9 @@ describe('Collection grid images', () => {
     const { site_data } = await import('../gallery.js');
     const allowDownload = site_data.allow_download;
     site_data.allow_download = false;
-    onTestFinished(() => { site_data.allow_download = allowDownload; });
+    onTestFinished(() => {
+      site_data.allow_download = allowDownload;
+    });
 
     render(
       <HashRouter>
@@ -429,7 +448,10 @@ describe('Collection viewer drag start', () => {
   it('starts a drag when pressing beside the zoomed image', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const errors = [];
-    const onError = (e) => { errors.push(e.error); e.preventDefault(); };
+    const onError = (e) => {
+      errors.push(e.error);
+      e.preventDefault();
+    };
     window.addEventListener('error', onError);
     render(
       <HashRouter>

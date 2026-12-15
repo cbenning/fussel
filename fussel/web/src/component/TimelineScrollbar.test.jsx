@@ -154,7 +154,9 @@ describe('TimelineScrollbar', () => {
     beforeEach(() => {
       setPage({ scrollHeight: 50000, innerHeight: 1000 });
       const tops = Array(photos.length).fill(0);
-      firstIndexes.forEach((index, m) => { tops[index] = HEADER_HEIGHT + m * 1000; });
+      firstIndexes.forEach((index, m) => {
+        tops[index] = HEADER_HEIGHT + m * 1000;
+      });
       addImages(tops);
     });
 
@@ -169,7 +171,8 @@ describe('TimelineScrollbar', () => {
     it('fills the rest with the months that have the most photos', () => {
       renderTimeline(photos);
       const shown = new Set(labelTexts());
-      const label = (m) => `${2020 + Math.floor(m / 12)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m % 12]}`;
+      const label = (m) =>
+        `${2020 + Math.floor(m / 12)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m % 12]}`;
       const middle = counts.map((count, m) => ({ count, m })).slice(1, -1);
       const shownCounts = middle.filter(({ m }) => shown.has(label(m))).map(({ count }) => count);
       const hiddenCounts = middle.filter(({ m }) => !shown.has(label(m))).map(({ count }) => count);
@@ -251,7 +254,9 @@ describe('TimelineScrollbar', () => {
     beforeEach(() => setPage({ scrollHeight: 5000, innerHeight: 1000 }));
 
     it('draws the track without labels until the months are measured', () => {
-      const { container } = render(<TimelineScrollbar photos={FOUR_MONTHS} sortOrder="desc" headerHeight={HEADER_HEIGHT} />);
+      const { container } = render(
+        <TimelineScrollbar photos={FOUR_MONTHS} sortOrder="desc" headerHeight={HEADER_HEIGHT} />
+      );
       expect(container.querySelector('.timeline-track')).toBeInTheDocument();
       expect(screen.queryAllByRole('button')).toHaveLength(0);
     });

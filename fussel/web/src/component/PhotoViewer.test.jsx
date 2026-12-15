@@ -11,7 +11,9 @@ vi.mock('../gallery.js', () => ({
 
 vi.mock('swiper/react', () => ({
   Swiper: ({ children, onSwiper }) => {
-    React.useEffect(() => { onSwiper?.({ slideTo: swiper.slideTo, slides: [], activeIndex: 0 }); }, []);
+    React.useEffect(() => {
+      onSwiper?.({ slideTo: swiper.slideTo, slides: [], activeIndex: 0 });
+    }, []);
     return <div>{children}</div>;
   },
   SwiperSlide: ({ children }) => <div>{children}</div>

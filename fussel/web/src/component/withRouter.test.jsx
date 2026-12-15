@@ -8,7 +8,7 @@ import withRouter from './withRouter';
 // Mock react-router hooks
 vi.mock('react-router', () => ({
   useParams: vi.fn(),
-  useNavigate: vi.fn(),
+  useNavigate: vi.fn()
 }));
 
 describe('withRouter', () => {

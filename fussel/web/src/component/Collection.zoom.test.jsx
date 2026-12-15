@@ -12,18 +12,25 @@ vi.mock('../gallery.js', () => ({
       name: 'Album',
       slug: 'album',
       photos: [
-        { name: 'Wide', slug: 'wide', src: '/wide.jpg', srcSet: { '(500, 500)w': '/wide-500.jpg' }, width: 400, height: 300 },
-      ],
-    },
+        {
+          name: 'Wide',
+          slug: 'wide',
+          src: '/wide.jpg',
+          srcSet: { '(500, 500)w': '/wide-500.jpg' },
+          width: 400,
+          height: 300
+        }
+      ]
+    }
   },
   people_data: {},
   photos_data: [],
-  site_data: {},
+  site_data: {}
 }));
 
 vi.mock('swiper/react', () => ({
   Swiper: ({ children }) => <div data-testid="swiper">{children}</div>,
-  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>,
+  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>
 }));
 
 vi.mock('swiper/modules', () => ({ Keyboard: {}, Pagination: {}, HashNavigation: {}, Navigation: {} }));
@@ -38,7 +45,7 @@ vi.mock('react-modal', () => {
 });
 
 vi.mock('./withRouter', () => ({
-  default: (Component) => (props) => <Component {...props} navigate={() => {}} />,
+  default: (Component) => (props) => <Component {...props} navigate={() => {}} />
 }));
 
 // jsdom has no layout: give the slide a 400x300 box and the image a 400x300
