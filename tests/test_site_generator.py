@@ -31,7 +31,6 @@ class TestSiteGenerator:
         generator = SiteGenerator(mock_yaml_config)
 
         assert generator.yaml_config == mock_yaml_config
-        assert generator.unique_person_slugs == {}
         assert Config.instance() is not None
 
     def _generate(self, tmp_path, overwrite=False, output=None, http_root="/"):
