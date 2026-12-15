@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Album, Albums, Config, Photo
+from fussel.generator.generate import Album, Albums, Config
+from fussel.generator.photo import Photo
 
 
 class TestAlbumsSingleton:

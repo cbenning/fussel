@@ -11,8 +11,9 @@ from PIL import Image
 
 from fussel.generator import generate
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums, Photo, PhotoProcessingFailure
+from fussel.generator.generate import Albums
 from fussel.generator.people import People
+from fussel.generator.photo import Photo, PhotoProcessingFailure
 from tests.helpers import write_config
 from tests.test_face_detection_parallel import XMP
 

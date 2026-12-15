@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 from fussel.generator import generate
+from fussel.generator import photo as photo_module
 from fussel.generator.generate import SimpleEncoder
 from tests.helpers import generate_gallery
 from tests.test_format_support import SIZE, init_config, process, resized_files, save_image
@@ -78,7 +79,7 @@ class TestWatermarkEverySize:
     def test_rerun_without_overwrite_does_not_watermark_any_size_again(self, tmp_path, mocker):
         watermark_config(tmp_path, **{"gallery.overwrite": False})
         photo = save_image(tmp_path / "img.jpg")
-        spy = mocker.spy(generate, "apply_watermark")
+        spy = mocker.spy(photo_module, "apply_watermark")
 
         process(tmp_path, photo)
         process(tmp_path, photo)

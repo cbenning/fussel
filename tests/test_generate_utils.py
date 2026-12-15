@@ -8,8 +8,9 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Photo, PhotoProcessingFailure, Photos, SimpleEncoder, Site
+from fussel.generator.generate import Photos, SimpleEncoder, Site
 from fussel.generator.people import Person
+from fussel.generator.photo import Photo, PhotoProcessingFailure
 
 
 class TestSimpleEncoder:
@@ -110,13 +111,13 @@ class TestPhoto:
     # Note: Photo initialization is just attribute assignment - tested indirectly.
     # Photo.faces is just a list - not business logic worth testing separately.
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.calculate_new_size")
-    @patch("fussel.generator.generate.extract_extension")
-    @patch("fussel.generator.generate.apply_watermark")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.calculate_new_size")
+    @patch("fussel.generator.photo.extract_extension")
+    @patch("fussel.generator.photo.apply_watermark")
     def test_process_photo_success(
         self, mock_watermark, mock_extract, mock_calc_size, mock_exists, mock_shutil, mock_image, mock_config
     ):
@@ -164,8 +165,8 @@ class TestPhoto:
         assert result.height == 1500
         assert result.slug == "photo"
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
     def test_process_photo_verification_failure(self, mock_image, mock_config):
         """Test photo processing with verification failure."""
         mock_config.instance.return_value.overwrite = False
@@ -177,7 +178,7 @@ class TestPhoto:
         mock_image.open.return_value.__enter__.return_value = mock_img
         mock_image.open.return_value.__exit__.return_value = None
 
-        from fussel.generator.generate import PhotoProcessingFailure
+        from fussel.generator.photo import PhotoProcessingFailure
 
         face_jobs = []
 
@@ -191,14 +192,14 @@ class TestPhoto:
                 face_jobs=face_jobs,
             )
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.calculate_new_size")
-    @patch("fussel.generator.generate.extract_extension")
-    @patch("fussel.generator.generate.apply_watermark")
-    @patch("fussel.generator.generate.ImageOps")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.calculate_new_size")
+    @patch("fussel.generator.photo.extract_extension")
+    @patch("fussel.generator.photo.apply_watermark")
+    @patch("fussel.generator.photo.ImageOps")
     def test_process_photo_with_watermark_and_exif(
         self,
         mock_imageops,
@@ -272,13 +273,13 @@ class TestPhoto:
         # Verify exif_transpose was called
         mock_imageops.exif_transpose.assert_called()
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.calculate_new_size")
-    @patch("fussel.generator.generate.extract_extension")
-    @patch("fussel.generator.generate.apply_watermark")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.calculate_new_size")
+    @patch("fussel.generator.photo.extract_extension")
+    @patch("fussel.generator.photo.apply_watermark")
     def test_watermark_applied_to_new_photo_when_overwrite_false(
         self, mock_watermark, mock_extract, mock_calc_size, mock_exists, mock_shutil, mock_image, mock_config
     ):
@@ -345,12 +346,12 @@ class TestPhoto:
         assert result is not None
         mock_watermark.assert_called_once(), "Watermark must be applied to new photos even when overwrite=False"
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.calculate_new_size")
-    @patch("fussel.generator.generate.extract_extension")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.calculate_new_size")
+    @patch("fussel.generator.photo.extract_extension")
     def test_process_photo_overwrite_mode(
         self, mock_extract, mock_calc_size, mock_exists, mock_shutil, mock_image, mock_config
     ):
@@ -412,12 +413,12 @@ class TestPhotoProcessingFailure:
 class TestPhotoUnidentifiedImageError:
     """Tests for the UnidentifiedImageError cleanup path in process_photo."""
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.os.remove")
-    @patch("fussel.generator.generate.extract_extension")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.os.remove")
+    @patch("fussel.generator.photo.extract_extension")
     def test_unidentified_image_removes_file_when_exists(
         self, mock_extract, mock_remove, mock_exists, mock_shutil, mock_image, mock_config
     ):
@@ -462,12 +463,12 @@ class TestPhotoUnidentifiedImageError:
 
         mock_remove.assert_called_once()
 
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Image")
-    @patch("fussel.generator.generate.shutil")
-    @patch("fussel.generator.generate.os.path.exists")
-    @patch("fussel.generator.generate.os.remove")
-    @patch("fussel.generator.generate.extract_extension")
+    @patch("fussel.generator.photo.Config")
+    @patch("fussel.generator.photo.Image")
+    @patch("fussel.generator.photo.shutil")
+    @patch("fussel.generator.photo.os.path.exists")
+    @patch("fussel.generator.photo.os.remove")
+    @patch("fussel.generator.photo.extract_extension")
     def test_unidentified_image_skips_remove_when_not_exists(
         self, mock_extract, mock_remove, mock_exists, mock_shutil, mock_image, mock_config
     ):
@@ -610,7 +611,7 @@ def test_process_photo_dimensions_match_exif_orientation(tmp_path):
     exif[274] = 6  # rotated 90 degrees
     Image.new("RGB", (400, 300)).save(tmp_path / "photo.jpg", exif=exif)
 
-    with patch("fussel.generator.generate.Config") as mock_config:
+    with patch("fussel.generator.photo.Config") as mock_config:
         mock_config.instance.return_value.configure_mock(
             overwrite=True,
             watermark_enabled=False,
@@ -628,7 +629,7 @@ def test_process_photo_src_set_is_keyed_by_width_with_custom_sizes(tmp_path):
     """srcSet maps "<width>w" to a single URL string, for whatever gallery.photo_sizes is set to."""
     Image.new("RGB", (1000, 500)).save(tmp_path / "photo.jpg")
 
-    with patch("fussel.generator.generate.Config") as mock_config:
+    with patch("fussel.generator.photo.Config") as mock_config:
         mock_config.instance.return_value.configure_mock(
             overwrite=True,
             watermark_enabled=False,
