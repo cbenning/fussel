@@ -193,8 +193,9 @@ describe('Collection robustness', () => {
       openViewer();
       fireEvent.click(screen.getByTitle('Zoom in (+)'));
       const image = screen.getByTitle('Beach Photo');
-      // jsdom has no layout: make the image 500px larger than its container on each side
-      image.getBoundingClientRect = () => ({ width: 2000, height: 2000, top: 0, left: 0 });
+      // jsdom has no layout: at 1.25x, make the image 500px larger than its container on each side
+      Object.defineProperty(image, 'offsetWidth', { value: 1600 });
+      Object.defineProperty(image, 'offsetHeight', { value: 1600 });
       image.parentElement.getBoundingClientRect = () => ({ width: 1000, height: 1000, top: 0, left: 0 });
       return image;
     };
@@ -209,6 +210,13 @@ describe('Collection robustness', () => {
       fireEvent.keyDown(window, { key: 'ArrowDown' });
       fireEvent.keyDown(window, { key: 'ArrowDown' });
       expect(image.style.transform).toContain('translate(calc(-50% - 50px), calc(-50% - 50px))');
+    });
+
+    it('stops dragging at the edge of the image', () => {
+      const image = zoomIn();
+      fireEvent.pointerDown(image, { clientX: 100, clientY: 100 });
+      fireEvent.pointerMove(document, { clientX: 5000, clientY: -5000 });
+      expect(image.style.transform).toContain('translate(calc(-50% + 500px), calc(-50% - 500px))');
     });
 
     it('pans by dragging, once per pointer move', () => {

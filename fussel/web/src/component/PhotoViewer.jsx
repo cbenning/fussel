@@ -117,21 +117,32 @@ export default class PhotoViewer extends Component {
     });
   }
 
-  // Keep the pan offset within the zoomed image's overflow at the given zoom
-  // level; at 1x there is nothing to pan, so it resets to the centre.
-  clampPan = (zoomLevel, panX, panY) => {
+  // How far the image can be panned from the centre at this zoom level: its overflow
+  // beyond the container, shared between both sides. null when no image is on screen.
+  panLimits = (zoomLevel) => {
     const img = this.currentImageRef;
     const container = img && img.parentElement;
-    if (zoomLevel <= 1.0 || !container) {
-      return { panX: 0, panY: 0 };
+    if (!container) {
+      return null;
     }
     const containerRect = container.getBoundingClientRect();
     // offsetWidth/Height are the unscaled layout size; the CSS scale() multiplies them
-    const maxPanX = Math.max(0, (img.offsetWidth * zoomLevel - containerRect.width) / 2);
-    const maxPanY = Math.max(0, (img.offsetHeight * zoomLevel - containerRect.height) / 2);
     return {
-      panX: Math.max(-maxPanX, Math.min(maxPanX, panX)),
-      panY: Math.max(-maxPanY, Math.min(maxPanY, panY))
+      x: Math.max(0, (img.offsetWidth * zoomLevel - containerRect.width) / 2),
+      y: Math.max(0, (img.offsetHeight * zoomLevel - containerRect.height) / 2)
+    };
+  }
+
+  // Keep the pan offset within the zoomed image's overflow at the given zoom
+  // level; at 1x there is nothing to pan, so it resets to the centre.
+  clampPan = (zoomLevel, panX, panY) => {
+    const limits = zoomLevel > 1.0 ? this.panLimits(zoomLevel) : null;
+    if (!limits) {
+      return { panX: 0, panY: 0 };
+    }
+    return {
+      panX: Math.max(-limits.x, Math.min(limits.x, panX)),
+      panY: Math.max(-limits.y, Math.min(limits.y, panY))
     };
   }
 
@@ -200,17 +211,9 @@ export default class PhotoViewer extends Component {
     if (this.state.zoomLevel > 1.0 && this.currentImageRef && panSteps[e.key]) {
       e.preventDefault();
       e.stopPropagation();
-      const container = this.currentImageRef.parentElement;
-      if (container) {
+      if (this.currentImageRef.parentElement) {
         const [stepX, stepY] = panSteps[e.key];
-        const containerRect = container.getBoundingClientRect();
-        const imgRect = this.currentImageRef.getBoundingClientRect();
-        const maxPanX = Math.max(0, (imgRect.width - containerRect.width) / 2);
-        const maxPanY = Math.max(0, (imgRect.height - containerRect.height) / 2);
-        this.setState({
-          panX: Math.max(-maxPanX, Math.min(maxPanX, this.state.panX + stepX)),
-          panY: Math.max(-maxPanY, Math.min(maxPanY, this.state.panY + stepY))
-        });
+        this.setState(this.clampPan(this.state.zoomLevel, this.state.panX + stepX, this.state.panY + stepY));
       }
     }
   }
@@ -317,24 +320,13 @@ export default class PhotoViewer extends Component {
     e.stopPropagation();
     e.stopImmediatePropagation();
     
-    const container = this.currentImageRef.parentElement;
-    if (!container) return;
+    if (!this.currentImageRef.parentElement) return;
 
-    const deltaX = e.clientX - this.dragStartX;
-    const deltaY = e.clientY - this.dragStartY;
-    
-    const containerRect = container.getBoundingClientRect();
-    const imgRect = this.currentImageRef.getBoundingClientRect();
-    
-    const zoomedWidth = imgRect.width;
-    const zoomedHeight = imgRect.height;
-    const maxPanX = Math.max(0, (zoomedWidth - containerRect.width) / 2);
-    const maxPanY = Math.max(0, (zoomedHeight - containerRect.height) / 2);
-
-    const newPanX = Math.max(-maxPanX, Math.min(maxPanX, this.dragStartPanX + deltaX));
-    const newPanY = Math.max(-maxPanY, Math.min(maxPanY, this.dragStartPanY + deltaY));
-
-    this.setState({ panX: newPanX, panY: newPanY });
+    this.setState(this.clampPan(
+      this.state.zoomLevel,
+      this.dragStartPanX + e.clientX - this.dragStartX,
+      this.dragStartPanY + e.clientY - this.dragStartY
+    ));
   }
 
   handlePointerUp = () => {
