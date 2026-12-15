@@ -26,6 +26,26 @@ class Album:
         self.photos.append(photo)
 
 
+def _entries(folder):
+    """The paths inside folder, sorted so that names which slugify the same get the same slugs on every run."""
+    return [os.path.join(folder, name) for name in sorted(os.listdir(folder))]
+
+
+def _is_hidden(path):
+    return os.path.basename(path).startswith(".")
+
+
+def _photo_jobs(photo_files, external_path, album_folder):
+    """One (external_path, file, name, slug, album_folder) job per photo, each with a slug unique in its album."""
+    slugs_lock = RLock()
+    slugs = set()
+    jobs = []
+    for photo_file in photo_files:
+        filename = os.path.basename(photo_file)
+        jobs.append((external_path, photo_file, filename, find_unique_slug(slugs, slugs_lock, filename), album_folder))
+    return jobs
+
+
 def _is_same_or_above(folder, other):
     """True if folder is other, or one of the folders that contain it. Both must be real paths."""
     try:
@@ -77,19 +97,19 @@ class Albums:
         return list(self.albums.values())[item]
 
     def process_path(self, root_path, output_albums_photos_path, external_root, yaml_config):
-
         # The input folder is not an album itself, but a link back to it must not be imported
         self.open_dirs.add(os.path.realpath(root_path))
-        # Sorted, so albums whose names slugify the same get the same slugs on every run
-        entries = list(map(lambda e: os.path.join(root_path, e), sorted(os.listdir(root_path))))
-        paths = list(filter(lambda e: is_supported_album(e), entries))
 
         pending = []
-        for album_path in paths:
-            album_name = os.path.basename(album_path)
-            if not album_name.startswith("."):  # skip dotfiles
+        for album_path in _entries(root_path):
+            if is_supported_album(album_path) and not _is_hidden(album_path):
                 self.process_album_path(
-                    album_path, album_name, output_albums_photos_path, external_root, yaml_config, pending
+                    album_path,
+                    os.path.basename(album_path),
+                    output_albums_photos_path,
+                    external_root,
+                    yaml_config,
+                    pending,
                 )
         self.finish_albums(pending, yaml_config)
 
@@ -104,60 +124,19 @@ class Albums:
         if standalone:
             pending = []
 
-        # A symlink to a folder being walked, or to one above it, would recurse forever or climb out of the
-        # input folder. Other links, including a second path to the same folder, are ordinary albums.
         real_dir = os.path.realpath(album_dir)
-        if any(_is_same_or_above(real_dir, open_dir) for open_dir in self.open_dirs):
-            print(
-                f"[yellow]Skipping [magenta]{album_dir}[/magenta]: "
-                "links back to the input folder, a parent album or a folder above them[/yellow]"
-            )
+        if self._links_back(album_dir, real_dir):
             return
         self.open_dirs.add(real_dir)
 
-        unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
-        print(
-            f"Importing [magenta]{album_dir}[/magenta] as [green]{album_name}[/green] ([yellow]{unique_album_slug}[/yellow])"
+        album_obj, jobs, sub_album_dirs = self._collect_album(
+            album_dir, album_name, output_albums_photos_path, external_root
         )
-
-        album_obj = Album(album_name, unique_album_slug)
-
-        album_name_folder = os.path.basename(unique_album_slug)
-        album_folder = os.path.join(output_albums_photos_path, album_name_folder)
-        external_path = posixpath.join(external_root, album_name_folder)
-        os.makedirs(album_folder, exist_ok=True)
-
-        entries = list(map(lambda e: os.path.join(album_dir, e), sorted(os.listdir(album_dir))))
-        dirs = list(filter(lambda e: is_supported_album(e), entries))
-        files = list(filter(lambda e: is_supported_photo(e), entries))
-
-        unique_slugs_lock = RLock()
-        unique_slugs = set()
-
-        jobs = []
-
-        for album_file in files:
-            if os.path.basename(album_file).startswith("."):  # skip dotfiles
-                continue
-            photo_file = album_file  # album_file is already the full path from entries
-            filename = os.path.basename(photo_file)
-
-            # Get a unique slug
-            unique_slug = find_unique_slug(unique_slugs, unique_slugs_lock, filename)
-
-            jobs.append((external_path, photo_file, filename, unique_slug, album_folder))
-
-        print(f"Found [cyan]{len(jobs)}[/cyan] photos to process")
-        if len(jobs) == 0:
-            print("[yellow]No photos found in this album[/yellow]")
         pending.append((album_obj, jobs))
 
-        # Recursively process sub-dirs
         if Config.instance().recursive_albums:
-            for sub_album_dir in dirs:
-                if os.path.basename(sub_album_dir).startswith("."):  # skip dotfiles
-                    continue
-                sub_album_name = "%s" % Config.instance().recursive_albums_name_pattern
+            for sub_album_dir in sub_album_dirs:
+                sub_album_name = Config.instance().recursive_albums_name_pattern
                 sub_album_name = sub_album_name.replace("{parent_album}", album_name)
                 sub_album_name = sub_album_name.replace("{album}", os.path.basename(sub_album_dir))
                 self.process_album_path(
@@ -168,6 +147,42 @@ class Albums:
 
         if standalone:
             self.finish_albums(pending, yaml_config)
+
+    def _links_back(self, album_dir, real_dir):
+        """True, with a message, if album_dir leads to a folder being walked or to one above it.
+
+        Such a symlink would recurse forever or climb out of the input folder. Other links, including a second
+        path to the same folder, are ordinary albums.
+        """
+        if any(_is_same_or_above(real_dir, open_dir) for open_dir in self.open_dirs):
+            print(
+                f"[yellow]Skipping [magenta]{album_dir}[/magenta]: "
+                "links back to the input folder, a parent album or a folder above them[/yellow]"
+            )
+            return True
+        return False
+
+    def _collect_album(self, album_dir, album_name, output_albums_photos_path, external_root):
+        """Make the album's output folder and list its work. Return the album, its photo jobs and its sub-folders."""
+        unique_album_slug = find_unique_slug(self.slugs, self.slugs_lock, album_name)
+        print(
+            f"Importing [magenta]{album_dir}[/magenta] as [green]{album_name}[/green] ([yellow]{unique_album_slug}[/yellow])"
+        )
+
+        album_name_folder = os.path.basename(unique_album_slug)
+        album_folder = os.path.join(output_albums_photos_path, album_name_folder)
+        external_path = posixpath.join(external_root, album_name_folder)
+        os.makedirs(album_folder, exist_ok=True)
+
+        entries = [entry for entry in _entries(album_dir) if not _is_hidden(entry)]
+        photo_files = [entry for entry in entries if is_supported_photo(entry)]
+        sub_album_dirs = [entry for entry in entries if is_supported_album(entry)]
+
+        jobs = _photo_jobs(photo_files, external_path, album_folder)
+        print(f"Found [cyan]{len(jobs)}[/cyan] photos to process")
+        if len(jobs) == 0:
+            print("[yellow]No photos found in this album[/yellow]")
+        return Album(album_name, unique_album_slug), jobs, sub_album_dirs
 
     def finish_albums(self, pending, yaml_config):
         """Process the photos of every pending album in one worker pool, then add the albums in the order found.
