@@ -2,109 +2,88 @@
 
 # Smallest face box, in pixels, used when cropping a person's thumbnail
 MIN_FACE_SIDE = 16
+# The crop is widened or heightened towards this width / height ratio ...
+TARGET_RATIO = 4 / 3
+# ... and then grown on all sides until it is this many times as wide as the face box, if there is room
+TARGET_GROWTH = 2.5
 
 
-def increase_w(left, top, right, bottom, w, h, target_ratio):
-    # print("increase width")
-    f_l = left
-    f_r = right
-    f_w = f_r - f_l
-    f_h = bottom - top
-    next_step_ratio = float((f_w + 1) / f_h)
-    # print("%d/%d = %f = %f" % (f_w, f_h, next_step_ratio, target_ratio))
-    while next_step_ratio < target_ratio and f_l - 1 > 0 and f_r + 1 < w:
-        f_l -= 1
-        f_r += 1
-        f_w = f_r - f_l
-        next_step_ratio = float((f_w + 1) / f_h)
-        # print("%d/%d = %f = %f" % (f_w, f_h, next_step_ratio, target_ratio))
-    return (f_l, top, f_r, bottom)
+def _widen(left, top, right, bottom, image_width, target_ratio):
+    """Move the left and right edges out, one pixel each, until the box is wide enough or reaches the image edge."""
+    height = bottom - top
+    while (right - left + 1) / height < target_ratio and left - 1 > 0 and right + 1 < image_width:
+        left -= 1
+        right += 1
+    return left, top, right, bottom
 
 
-def increase_h(left, top, right, bottom, w, h, target_ratio):
-    # print("increase height")
-    f_t = top
-    f_b = bottom
-    f_w = right - left
-    f_h = f_b - f_t
-    next_step_ratio = float((f_w + 1) / f_h)
-    # print("%d/%d = %f = %f" % (f_w, f_h, next_step_ratio, target_ratio))
-    while next_step_ratio > target_ratio and f_t - 1 > 0 and f_b + 1 < h:
-        f_t -= 1
-        f_b += 1
-        f_h = f_b - f_t  # Recalculate height (f_w stays constant as width doesn't change)
-        next_step_ratio = float((f_w + 1) / f_h)
-        # print("%d/%d = %f = %f" % (f_w, f_h, next_step_ratio, target_ratio))
-    return (left, f_t, right, f_b)
+def _heighten(left, top, right, bottom, image_height, target_ratio):
+    """Move the top and bottom edges out, one pixel each, until the box is tall enough or reaches the image edge."""
+    width = right - left + 1
+    while width / (bottom - top) > target_ratio and top - 1 > 0 and bottom + 1 < image_height:
+        top -= 1
+        bottom += 1
+    return left, top, right, bottom
 
 
-def increase_size(left, top, right, bottom, w, h, target_ratio):
-    # print("increase size")
-    f_t = top
-    f_b = bottom
-    f_l = left
-    f_r = right
-    f_w = f_r - f_l
-    original_f_w = f_r - f_l
-    next_step_ratio = float((f_w + 1) / original_f_w)
-    while next_step_ratio < target_ratio and f_t - 1 > 0 and f_b + 1 < h and f_l - 1 > 0 and f_r + 1 < w:
-        f_t -= 1
-        f_b += 1
-        f_l -= 1
-        f_r += 1
-        f_w = f_r - f_l
-        next_step_ratio = float((f_w + 1) / original_f_w)
-        # print("%d/%d = %f = %f" % (f_w, f_h, float((f_w + 1) / original_f_w), target_ratio))
-    return (f_l, f_t, f_r, f_b)
+def _grow(left, top, right, bottom, image_width, image_height, target_growth):
+    """Move all four edges out, one pixel each, until the box is `target_growth` times as wide as it was."""
+    original_width = right - left
+    while (
+        (right - left + 1) / original_width < target_growth
+        and top - 1 > 0
+        and bottom + 1 < image_height
+        and left - 1 > 0
+        and right + 1 < image_width
+    ):
+        top -= 1
+        bottom += 1
+        left -= 1
+        right += 1
+    return left, top, right, bottom
+
+
+def _fit_span(start, end, size):
+    """Fit the span from start to end inside 0 to size - 1: first shift it, so it keeps its length, then clamp."""
+    if start < 0:
+        end -= start
+        start = 0
+    if end >= size:
+        start -= end - size + 1
+        end = size - 1
+
+    start = max(0, min(start, size - 1))
+    end = max(start + 1, min(end, size - 1))
+    return start, end
 
 
 def calculate_face_crop_dimensions(input_size, face_size, face_position):
+    """The (left, top, right, bottom) of a 4:3 thumbnail around a face.
 
-    target_ratio = float(4 / 3)
-    target_upsize_ratio = float(2.5)
+    `face_size` and `face_position` are the face box's size and centre as fractions of the image.
+    """
+    image_width, image_height = input_size
 
-    x = int(input_size[0] * float(face_position[0]))
-    y = int(input_size[1] * float(face_position[1]))
+    x = int(image_width * float(face_position[0]))
+    y = int(image_height * float(face_position[1]))
     # A face box only a few pixels across would otherwise grow into a full-width strip 1 px high
-    min_side = min(MIN_FACE_SIDE, input_size[0], input_size[1])
-    w = max(int(input_size[0] * float(face_size[0])), min_side)
-    h = max(int(input_size[1] * float(face_size[1])), min_side)
+    min_side = min(MIN_FACE_SIDE, image_width, image_height)
+    width = max(int(image_width * float(face_size[0])), min_side)
+    height = max(int(image_height * float(face_size[1])), min_side)
 
-    left = x - int(w / 2) + 1
-    right = x + int(w / 2) - 1
-    top = y - int(h / 2) + 1
-    bottom = y + int(h / 2) - 1
+    left = x - int(width / 2) + 1
+    right = x + int(width / 2) - 1
+    top = y - int(height / 2) + 1
+    bottom = y + int(height / 2) - 1
 
-    # try to increase
-    current_ratio = float((right - left + 1) / (bottom - top + 1))
-    if current_ratio < target_ratio:  # horizontal expansion needed
-        left, top, right, bottom = increase_w(left, top, right, bottom, input_size[0], input_size[1], target_ratio)
-    elif current_ratio > target_ratio:  # vertical expansion needed
-        left, top, right, bottom = increase_h(left, top, right, bottom, input_size[0], input_size[1], target_ratio)
+    current_ratio = (right - left + 1) / (bottom - top + 1)
+    if current_ratio < TARGET_RATIO:
+        left, top, right, bottom = _widen(left, top, right, bottom, image_width, TARGET_RATIO)
+    elif current_ratio > TARGET_RATIO:
+        left, top, right, bottom = _heighten(left, top, right, bottom, image_height, TARGET_RATIO)
 
-    # attempt to expand photo
-    left, top, right, bottom = increase_size(
-        left, top, right, bottom, input_size[0], input_size[1], target_upsize_ratio
-    )
+    left, top, right, bottom = _grow(left, top, right, bottom, image_width, image_height, TARGET_GROWTH)
 
-    # Clamp to image boundaries to avoid negative values
-    if left < 0:
-        right = right - left  # Adjust right to maintain width
-        left = 0
-    if top < 0:
-        bottom = bottom - top  # Adjust bottom to maintain height
-        top = 0
-    if right >= input_size[0]:
-        left = left - (right - input_size[0] + 1)  # Adjust left to maintain width
-        right = input_size[0] - 1
-    if bottom >= input_size[1]:
-        top = top - (bottom - input_size[1] + 1)  # Adjust top to maintain height
-        bottom = input_size[1] - 1
-
-    # Final clamp to ensure we're within bounds
-    left = max(0, min(left, input_size[0] - 1))
-    top = max(0, min(top, input_size[1] - 1))
-    right = max(left + 1, min(right, input_size[0] - 1))
-    bottom = max(top + 1, min(bottom, input_size[1] - 1))
-
+    left, right = _fit_span(left, right, image_width)
+    top, bottom = _fit_span(top, bottom, image_height)
     return left, top, right, bottom

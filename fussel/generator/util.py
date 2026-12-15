@@ -38,26 +38,18 @@ def quote_url(url):
 
 
 def find_unique_slug(slugs, lock, name):
-
+    """A slug for name that is not in slugs, with -1, -2 ... added when it is taken. The slug is added to slugs."""
     slug = slugify(name, allow_unicode=False, max_length=0, word_boundary=True, separator="-", save_order=True)
     if not slug:
         # Names with nothing to transliterate (only emoji or symbols) would otherwise get an
         # empty slug, which puts their files in the parent folder and breaks their URLs
         slug = "untitled"
-    lock.acquire()
-    try:
-        if slug not in slugs:
-            slugs.add(slug)
-            return slug
-        count = 1
-        while True:
-            new_slug = slug + "-" + str(count)
-            if new_slug not in slugs:
-                slug = new_slug
-                break
-            count += 1
 
-        slugs.add(slug)
-        return slug
-    finally:
-        lock.release()
+    with lock:
+        unique_slug = slug
+        count = 0
+        while unique_slug in slugs:
+            count += 1
+            unique_slug = f"{slug}-{count}"
+        slugs.add(unique_slug)
+        return unique_slug

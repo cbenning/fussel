@@ -5,23 +5,23 @@ Tests for fussel.generator.facecrop module.
 import pytest
 
 from fussel.generator.facecrop import (
+    _grow,
+    _heighten,
+    _widen,
     calculate_face_crop_dimensions,
-    increase_h,
-    increase_size,
-    increase_w,
 )
 
 
-class TestIncreaseW:
-    """Tests for increase_w function."""
+class TestWiden:
+    """Tests for _widen."""
 
     def test_increase_width_basic(self):
         """Test basic width increase."""
         left, top, right, bottom = 10, 10, 20, 30
-        w, h = 100, 100
+        w = 100
         target_ratio = 1.0
 
-        result = increase_w(left, top, right, bottom, w, h, target_ratio)
+        result = _widen(left, top, right, bottom, w, target_ratio)
         assert result[0] < left  # Left should decrease
         assert result[2] > right  # Right should increase
         assert result[1] == top  # Top unchanged
@@ -30,40 +30,39 @@ class TestIncreaseW:
     def test_no_increase_when_ratio_met(self):
         """Test no increase when target ratio is already met."""
         left, top, right, bottom = 10, 10, 30, 20
-        w, h = 100, 100
+        w = 100
         target_ratio = 0.5  # Current ratio is already higher
 
-        result = increase_w(left, top, right, bottom, w, h, target_ratio)
+        result = _widen(left, top, right, bottom, w, target_ratio)
         assert result == (left, top, right, bottom)
 
 
-class TestIncreaseH:
-    """Tests for increase_h function."""
+class TestHeighten:
+    """Tests for _heighten."""
 
     def test_increase_height_basic(self):
         """Test basic height increase."""
         left, top, right, bottom = 10, 10, 20, 20
-        w, h = 100, 100
+        h = 100
         target_ratio = 0.5  # Need to decrease ratio (increase height)
 
-        result = increase_h(left, top, right, bottom, w, h, target_ratio)
+        result = _heighten(left, top, right, bottom, h, target_ratio)
         assert result[1] < top  # Top should decrease
         assert result[3] > bottom  # Bottom should increase
         assert result[0] == left  # Left unchanged
         assert result[2] == right  # Right unchanged
 
-    def test_increase_h_calculates_height_correctly(self):
-        """Regression test: increase_h should recalculate f_h (not overwrite f_w) in loop.
+    def test_heighten_lowers_the_ratio(self):
+        """Regression test: the loop must recalculate the height, not the width.
 
-        Bug: Original code had 'f_w = f_b - f_t' which overwrote width with height,
-        causing ratio to increase instead of decrease, making loop exit condition never
-        trigger properly. This caused excessive height expansion.
+        An earlier version overwrote the width with the height, so the ratio went up instead of
+        down and the box grew far too tall.
         """
         left, top, right, bottom = 10, 10, 20, 30  # width=10, height=20, ratio=0.5
-        w, h = 100, 100
+        h = 100
         target_ratio = 0.3  # Need to decrease ratio (increase height)
 
-        result = increase_h(left, top, right, bottom, w, h, target_ratio)
+        result = _heighten(left, top, right, bottom, h, target_ratio)
         # Height should increase (top decreases, bottom increases)
         assert result[1] < top  # Top decreased
         assert result[3] > bottom  # Bottom increased
@@ -78,8 +77,8 @@ class TestIncreaseH:
         assert final_ratio < 0.55, "Ratio should decrease, not increase"
 
 
-class TestIncreaseSize:
-    """Tests for increase_size function."""
+class TestGrow:
+    """Tests for _grow."""
 
     def test_increase_size_basic(self):
         """Test basic size increase in all directions."""
@@ -87,7 +86,7 @@ class TestIncreaseSize:
         w, h = 100, 100
         target_ratio = 1.5
 
-        result = increase_size(left, top, right, bottom, w, h, target_ratio)
+        result = _grow(left, top, right, bottom, w, h, target_ratio)
         assert result[0] < left  # Left decreased
         assert result[1] < top  # Top decreased
         assert result[2] > right  # Right increased
