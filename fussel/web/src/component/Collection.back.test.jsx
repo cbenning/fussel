@@ -4,7 +4,7 @@
  * real App, router, Swiper and react-modal. Only the grid is replaced, and
  * Swiper and the photos are given a size, which jsdom (having no layout) lacks.
  */
-import React, { useLayoutEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { HashRouter, useLocation } from 'react-router';
 import App from './App';
@@ -173,7 +173,7 @@ describe('Back after following a link out of the viewer', () => {
     pendingTimers.clear();
     localStorage.clear();
     // Collection leaves its hashchange listener behind when it unmounts
-    hashListeners.splice(0).forEach((listener) => window.removeEventListener('hashchange', listener));
+    for (const listener of hashListeners.splice(0)) window.removeEventListener('hashchange', listener);
     document.body.className = '';
     delete document.body.dataset.renderedPath;
     vi.restoreAllMocks();

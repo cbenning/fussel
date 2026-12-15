@@ -1,7 +1,6 @@
 /**
  * Accessibility tests for the Collection view and photo viewer
  */
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';

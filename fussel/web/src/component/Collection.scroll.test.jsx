@@ -3,7 +3,6 @@
  * opened by a click or by a deep link, without moving the page (#249).
  * This file uses the real react-modal, which needs the #app element.
  */
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 
@@ -126,7 +125,7 @@ describe('Collection viewer scroll lock', () => {
 
       unmount();
 
-      added.forEach((fn) => expect(removed).toContain(fn));
+      for (const fn of added) expect(removed).toContain(fn);
     } finally {
       vi.restoreAllMocks();
     }

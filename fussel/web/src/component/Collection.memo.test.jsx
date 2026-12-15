@@ -3,7 +3,6 @@
  * photos_data array (#247). It must not reorder that array, and it must not
  * rebuild the list on renders that do not change its inputs.
  */
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';

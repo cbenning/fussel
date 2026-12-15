@@ -1,4 +1,3 @@
-import React from "react";
 import { albums_data, site_data } from "../gallery.js";
 import Icon from "./Icon";
 import { photoPeople } from "./photoList";
@@ -80,12 +79,12 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
   const people = photoPeople(photo);
   const exif = photo.exif || {};
   const camera = exif.camera;
-  const album = site_data.albums_enabled && photo.albumSlug && albums_data && albums_data[photo.albumSlug];
+  const album = site_data.albums_enabled && photo.albumSlug && albums_data?.[photo.albumSlug];
 
   return (
     <div className="photo-info-panel">
       <div className="photo-info-panel-header">
-        <button className="photo-info-panel-close" onClick={onClose} title="Close info panel">
+        <button type="button" className="photo-info-panel-close" onClick={onClose} title="Close info panel">
           <Icon name="times" />
         </button>
         <span className="photo-info-panel-title">Info</span>
@@ -119,7 +118,7 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
           </Section>
         )}
         {hasEntries(exif.shot) && <ExifSection title="Shot" group={exif.shot} fields={SHOT_FIELDS} />}
-        {exif.image && exif.image.color_space && (
+        {exif.image?.color_space && (
           <Section title="Image">
             <InfoRow label="Color space">{exif.image.color_space}</InfoRow>
           </Section>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 
 // The people to list: those matching the search, with the selected ones first
@@ -21,10 +21,10 @@ export default function PeopleFilter({ people, selected, onToggle }) {
   const [search, setSearch] = useState('');
   const rootRef = useRef(null);
 
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     setSearch('');
-  };
+  }, []);
 
   // Close when clicking outside the dropdown
   useEffect(() => {
@@ -35,7 +35,7 @@ export default function PeopleFilter({ people, selected, onToggle }) {
     };
     document.addEventListener('click', onDocumentClick);
     return () => document.removeEventListener('click', onDocumentClick);
-  }, []);
+  }, [close]);
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape' && open) {
@@ -46,6 +46,7 @@ export default function PeopleFilter({ people, selected, onToggle }) {
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only catches Escape from the controls inside
     <div
       ref={rootRef}
       className="people-filter-dropdown"
@@ -71,6 +72,7 @@ export default function PeopleFilter({ people, selected, onToggle }) {
         </span>
       </button>
       {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the click only stops the page-level outside-click handler
         <div
           className="people-filter-dropdown-menu"
           tabIndex={-1}
@@ -88,11 +90,13 @@ export default function PeopleFilter({ people, selected, onToggle }) {
                 fontSize: '0.875rem',
                 padding: '0.375em 0.625em'
               }}
+              // biome-ignore lint/a11y/noAutofocus: the search box opens with the menu, so typing can start at once
               autoFocus
             />
           </div>
           <div style={{ overflowY: 'auto', maxHeight: '250px' }}>
             {listedPeople(people, search, selected).map(({ slug, name }) => (
+              // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the checkbox inside takes the keyboard, and its click reaches this row
               <div
                 key={slug}
                 className={`people-filter-option${selected.includes(slug) ? ' is-selected' : ''}`}

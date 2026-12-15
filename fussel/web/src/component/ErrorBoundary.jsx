@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import { Component } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 // Shows a message instead of a blank page when a page throws while rendering.

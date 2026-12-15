@@ -17,6 +17,7 @@ const photoCountText = (count) => `${count} photo${count !== 1 ? 's' : ''}`;
 function TimelineLabel({ month, top, onSelect }) {
   return (
     <button
+      type="button"
       className="timeline-label"
       style={{ top: `${top}px` }}
       onClick={() => onSelect(month)}

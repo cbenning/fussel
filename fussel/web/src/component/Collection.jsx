@@ -22,7 +22,7 @@ class Collection extends Component {
   constructor(props) {
     super(props);
     this.state = {
-      viewerIsOpen: this.props.params.image != undefined,
+      viewerIsOpen: this.props.params.image !== undefined,
       currentPhotoIndex: 0,
       // Photos-specific state
       sortOrder: readSetting('fussel_photos_sortOrder') || 'desc',
@@ -50,8 +50,8 @@ class Collection extends Component {
 
     if (this.state.viewerIsOpen) {
       if (
-        oldPath[1] != closedModalUrl &&
-        newPath[1] == closedModalUrl
+        oldPath[1] !== closedModalUrl &&
+        newPath[1] === closedModalUrl
       ) {
         this.setState({
           viewerIsOpen: false
@@ -63,8 +63,8 @@ class Collection extends Component {
     // for a move to another collection that reuses this component
     if (!this.state.viewerIsOpen) {
       if (
-        oldPath[1] == closedModalUrl &&
-        newPath[1].startsWith(closedModalUrl + "/")
+        oldPath[1] === closedModalUrl &&
+        newPath[1].startsWith(`${closedModalUrl}/`)
       ) {
         this.setState({
           viewerIsOpen: true
@@ -111,13 +111,13 @@ class Collection extends Component {
 
   title = (collectionType) => {
     let titleStr = "Unknown"
-    if (collectionType == "albums") {
+    if (collectionType === "albums") {
       titleStr = "Albums"
     }
-    else if (collectionType == "people") {
+    else if (collectionType === "people") {
       titleStr = "People"
     }
-    else if (collectionType == "photos") {
+    else if (collectionType === "photos") {
       titleStr = "Photos"
     }
     return titleStr
@@ -125,7 +125,7 @@ class Collection extends Component {
 
   collection = (collectionType, collection) => {
     // Handle photos specially - it doesn't have a collection name
-    if (collectionType == "photos") {
+    if (collectionType === "photos") {
       return {
         name: "Photos",
         slug: "photos",
@@ -134,10 +134,10 @@ class Collection extends Component {
     }
     
     let data = {}
-    if (collectionType == "albums") {
+    if (collectionType === "albums") {
       data = albums_data
     }
-    else if (collectionType == "people") {
+    else if (collectionType === "people") {
       data = people_data
     }
     if (collection in data) {
@@ -151,7 +151,7 @@ class Collection extends Component {
   // pan or toggle re-render.
   getDisplayPhotos = () => {
     const collectionType = this.props.params.collectionType || 'photos';
-    const source = this.collection(collectionType, this.props.params.collection)["photos"] || [];
+    const source = this.collection(collectionType, this.props.params.collection).photos || [];
     const { selectedPeople, sortOrder } = this.state;
     const memo = this._displayPhotos;
     if (memo && memo.source === source && memo.collectionType === collectionType &&
@@ -159,7 +159,7 @@ class Collection extends Component {
       return memo;
     }
     const photos = collectionType === 'photos' ? sortByDate(filterByPeople(source, selectedPeople), sortOrder) : source;
-    const albumPhotos = photos.map((image, i) => ({
+    const albumPhotos = photos.map((image) => ({
       src: image.thumb || image.src,
       width: image.width,
       height: image.height,
@@ -214,7 +214,7 @@ class Collection extends Component {
     if (header) {
       const headerRect = header.getBoundingClientRect();
       height += headerRect.height;
-    } else if (this.headerRef && this.headerRef.current) {
+    } else if (this.headerRef?.current) {
       const headerRect = this.headerRef.current.getBoundingClientRect();
       height += headerRect.height;
     }
@@ -238,7 +238,7 @@ class Collection extends Component {
   render() {
     const collectionType = this.props.params.collectionType || 'photos'; // Default to photos if not in params
     const collection = this.props.params.collection;
-    let collection_data = this.collection(collectionType, collection)
+    const collection_data = this.collection(collectionType, collection)
     const isPhotos = collectionType === 'photos';
     
     // For photos, apply filtering and sorting
@@ -263,10 +263,10 @@ class Collection extends Component {
                   <>
                     <li>
                       <Icon name="book" className="fa-lg" />
-                      <Link className="title is-5" to={"/collections/" + collectionType}>&nbsp;&nbsp;{this.title(collectionType)}</Link>
+                      <Link className="title is-5" to={`/collections/${collectionType}`}>&nbsp;&nbsp;{this.title(collectionType)}</Link>
                     </li>
                     <li className="is-active">
-                      <Link className="title is-5" to={"/collections/" + collectionType + "/" + collection} aria-current="page">{collection_data["name"]}</Link>
+                      <Link className="title is-5" to={`/collections/${collectionType}/${collection}`} aria-current="page">{collection_data.name}</Link>
                     </li>
                   </>
                 )}
@@ -339,6 +339,7 @@ class Collection extends Component {
               };
               
               return (
+                // biome-ignore lint/a11y/useAltText: react-photo-album passes alt in imageProps
                 <img {...finalProps} />
               );
             } }}

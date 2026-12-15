@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import { Component } from 'react';
 import { albums_data } from "../gallery.js"
 import { people_data } from "../gallery.js"
 import { Link } from "react-router";
@@ -26,7 +26,7 @@ class Collections extends Component {
 
   generateCard = (collectionType, subject) => {
     return (
-      <Link key={subject.slug} className="column is-one-quarter" to={"/collections/" + collectionType + "/" + subject.slug}>
+      <Link key={subject.slug} className="column is-one-quarter" to={`/collections/${collectionType}/${subject.slug}`}>
         <div className="card">
           <div className="card-image">
             <figure className="image is-4by3 subject-photo">
@@ -36,7 +36,7 @@ class Collections extends Component {
           <div className="card-content">
             <div className="media-content">
               <p className="title is-5">{subject.name}</p>
-              <p className="subtitle is-7">{subject["photos"].length} Photo{subject["photos"].length === 1 ? '' : 's'}</p>
+              <p className="subtitle is-7">{subject.photos.length} Photo{subject.photos.length === 1 ? '' : 's'}</p>
             </div>
           </div>
         </div>
@@ -46,20 +46,20 @@ class Collections extends Component {
 
   title = (collectionType) => {
     let titleStr = "Unknown"
-    if (collectionType == "albums") {
+    if (collectionType === "albums") {
       titleStr = "Albums"
     }
-    else if (collectionType == "people") {
+    else if (collectionType === "people") {
       titleStr = "People"
     }
     return titleStr
   }
 
   collections = (collectionType) => {
-    if (collectionType == "albums") {
+    if (collectionType === "albums") {
       return albums_data
     }
-    else if (collectionType == "people") {
+    else if (collectionType === "people") {
       return people_data
     }
     return null
@@ -85,7 +85,7 @@ class Collections extends Component {
               <ul>
                 <li key="1" className="is-active">
                   <Icon name="book" className="fa-lg" />
-                  <Link className="title is-5" to={"/collections/" + collectionType} aria-current="page">&nbsp;&nbsp;{this.title(collectionType)}</Link>
+                  <Link className="title is-5" to={`/collections/${collectionType}`} aria-current="page">&nbsp;&nbsp;{this.title(collectionType)}</Link>
                 </li>
               </ul>
             </nav>

@@ -2,7 +2,6 @@
  * Photo slugs are unique only within an album (#245): two albums can each hold
  * an "img-0001". Views that mix albums must tell those photos apart.
  */
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';

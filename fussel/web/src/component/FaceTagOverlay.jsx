@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import { Component } from "react";
 import { Scheduler } from "./browser";
 
 // Draws a labelled rectangle over each tagged face of the photo in the viewer
@@ -77,7 +77,7 @@ export default class FaceTagOverlay extends Component {
     const displayedHeight = imgRect.height;
     
     // Validate that displayed dimensions are reasonable (prevent division by zero or invalid scales)
-    if (!isFinite(displayedWidth) || !isFinite(displayedHeight) || displayedWidth <= 0 || displayedHeight <= 0) {
+    if (!Number.isFinite(displayedWidth) || !Number.isFinite(displayedHeight) || displayedWidth <= 0 || displayedHeight <= 0) {
       return;
     }
     
@@ -98,7 +98,7 @@ export default class FaceTagOverlay extends Component {
     const offsetY = imgRect.top - containerRect.top;
     
     // Validate scale is finite and reasonable
-    if (!isFinite(scale) || scale <= 0) {
+    if (!Number.isFinite(scale) || scale <= 0) {
       return;
     }
     
@@ -142,6 +142,7 @@ export default class FaceTagOverlay extends Component {
 
           return (
             <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: the same person can be tagged twice, so the slug is not unique
               key={idx}
               className="face-tag-rectangle"
               style={{

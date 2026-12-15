@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import { Component } from 'react';
 import Navbar from "./Navbar";
 import Collections from "./Collections";
 import Collection from "./Collection";
@@ -16,10 +16,6 @@ function EnabledCollectionType({ enabled, children }) {
 }
 
 export default class App extends Component {
-
-  constructor(props) {
-    super(props);
-  }
 
   render() {
     const albums = !!site_data.albums_enabled;
@@ -42,7 +38,7 @@ export default class App extends Component {
       <HelmetProvider>
       <div>
         <Helmet>
-          <title>{site_data['site_name']}</title>
+          <title>{site_data.site_name}</title>
         </Helmet>
         <Routes>
           <Route path="/" element={<Navbar hasPeople={people} hasAlbums={albums} hasPhotos={photos} />}>

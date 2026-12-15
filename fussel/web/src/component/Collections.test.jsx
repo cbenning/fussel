@@ -1,7 +1,6 @@
 /**
  * Tests for Collections component
  */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collections from './Collections';

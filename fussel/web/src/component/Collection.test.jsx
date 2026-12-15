@@ -260,7 +260,7 @@ describe('Collection', () => {
   });
 
   it('should render title for albums collection type', () => {
-    const { container } = render(
+    render(
       <HashRouter>
         <Collection params={{ collectionType: 'albums', collection: 'vacation-2024' }} />
       </HashRouter>
@@ -295,7 +295,7 @@ function trackListeners() {
     return ids.get(fn);
   };
   const keyOf = (type, fn, opts) =>
-    `${type}|${typeof opts === 'boolean' ? opts : !!(opts && opts.capture)}|${idOf(fn)}`;
+    `${type}|${typeof opts === 'boolean' ? opts : !!(opts?.capture)}|${idOf(fn)}`;
   const add = EventTarget.prototype.addEventListener;
   const remove = EventTarget.prototype.removeEventListener;
   vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, fn, opts) {
@@ -382,7 +382,7 @@ describe('Collection viewer slides', () => {
     // ...but only the current photo and its neighbours get an <img>.
     const slugs = Array.from(modal.querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
     expect(slugs).toEqual(['photo-99', 'photo-100', 'photo-101']);
-    modal.querySelectorAll('img').forEach((img) => expect(img).toHaveAttribute('loading', 'lazy'));
+    for (const img of modal.querySelectorAll('img')) expect(img).toHaveAttribute('loading', 'lazy');
     // A counter instead of 200 pagination bullets.
     expect(screen.getByTestId('swiper')).toHaveAttribute('data-pagination', 'fraction');
     vi.restoreAllMocks();

@@ -34,6 +34,27 @@ jobs:
       - name: Ruff lint
         run: uv run ruff check .
 
+  js-lint:
+    name: Lint (JS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: fussel/web/package-lock.json
+
+      - name: Install JS dependencies
+        run: npm ci
+        working-directory: fussel/web
+
+      - name: Biome lint
+        run: npm run lint
+        working-directory: fussel/web
+
   python-tests:
     # Every Python version pyproject.toml lists as supported. 3.11 is the oldest
     # version it allows, 3.14 matches the Python in the Docker image (see docker/Dockerfile), which is how

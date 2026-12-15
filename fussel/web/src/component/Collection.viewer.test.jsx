@@ -5,7 +5,6 @@
  * react-modal. Only the grid is replaced, and Swiper is given a size and its
  * transitionend events, which jsdom (having no layout) never produces.
  */
-import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import App from './App';

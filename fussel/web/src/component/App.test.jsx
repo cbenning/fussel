@@ -1,7 +1,6 @@
 /**
  * Tests for App component
  */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import App from './App';
