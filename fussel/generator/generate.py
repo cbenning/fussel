@@ -13,6 +13,7 @@ from .albums import Albums
 from .config import Config
 from .people import People
 from .people_manifest import write_people_manifest
+from .singleton import Singleton
 from .sweep import check_gallery_is_separate, remove_unpublished_originals, scrub_gallery
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -25,20 +26,8 @@ class SimpleEncoder(json.JSONEncoder):
         return o.__dict__
 
 
-class Site:
-    _instance = None
-
-    def __init__(self):
-        raise RuntimeError("Call instance() instead")
-
-    @classmethod
-    def instance(cls):
-        if cls._instance is None:
-            cls._instance = cls.__new__(cls)
-            cls._instance.__init()
-        return cls._instance
-
-    def __init(self):
+class Site(Singleton):
+    def _setup(self):
         self.site_name = Config.instance().site_name
         self.people_enabled = Config.instance().people_enabled
         self.albums_enabled = Config.instance().albums_enabled
@@ -87,20 +76,8 @@ def _check_watermark(path):
         ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 
-class Photos:
-    _instance = None
-
-    def __init__(self):
-        raise RuntimeError("Call instance() instead")
-
-    @classmethod
-    def instance(cls):
-        if cls._instance is None:
-            cls._instance = cls.__new__(cls)
-            cls._instance.__init()
-        return cls._instance
-
-    def __init(self):
+class Photos(Singleton):
+    def _setup(self):
         self.photos: list = []
 
     def collect_all_photos(self):

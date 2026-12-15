@@ -1,6 +1,8 @@
 import os
 import sys
 
+from .singleton import Singleton
+
 DEFAULT_WATERMARK_PATH = "web/src/images/fussel-watermark.png"
 # The "fussel" package folder. The web app and the bundled watermark live under it.
 PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,8 +53,7 @@ def get_bool(yaml_config, key, default):
     return parse_bool(key, yaml_config.getKey(key, default))
 
 
-class Config:
-    _instance: "Config | None" = None
+class Config(Singleton):
     _yaml_config = None
 
     # Set by init(). Declared here so type checkers and editors know the attribute names and types.
@@ -77,16 +78,6 @@ class Config:
     photos_sort_by: str
     photos_sort_order: str
     photo_sizes: list[tuple[int, ...]]
-
-    def __init__(self):
-        raise RuntimeError("Call instance() instead")
-
-    @classmethod
-    def instance(cls) -> "Config":
-        if cls._instance is None:
-            cls._instance = cls.__new__(cls)
-            # Put any initialization here.
-        return cls._instance
 
     @classmethod
     def init(cls, yaml_config):

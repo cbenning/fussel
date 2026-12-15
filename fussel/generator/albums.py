@@ -12,6 +12,7 @@ from rich.markup import escape
 from .config import Config
 from .people import People
 from .photo import process_photo_job
+from .singleton import Singleton
 from .util import find_unique_slug, is_supported_album, is_supported_photo, pick_album_thumbnail
 
 
@@ -59,20 +60,8 @@ def _init_worker(yaml_config):
     Config.init(yaml_config)
 
 
-class Albums:
-    _instance = None
-
-    def __init__(self):
-        raise RuntimeError("Call instance() instead")
-
-    @classmethod
-    def instance(cls):
-        if cls._instance is None:
-            cls._instance = cls.__new__(cls)
-            cls._instance.__init()
-        return cls._instance
-
-    def __init(self):
+class Albums(Singleton):
+    def _setup(self):
         self.albums: dict = {}
         self.slugs = set()
         self.slugs_lock = RLock()
