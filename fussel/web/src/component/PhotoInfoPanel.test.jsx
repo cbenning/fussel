@@ -19,7 +19,7 @@ const FULL = {
 };
 
 const show = (photo, props = {}) =>
-  render(<PhotoInfoPanel photo={photo} people={[]} onFollow={() => {}} onClose={() => {}} {...props} />);
+  render(<PhotoInfoPanel photo={photo} onFollow={() => {}} onClose={() => {}} {...props} />);
 
 // The text of each labelled row, such as "ISO:100"
 const rows = () => [...document.querySelectorAll('.photo-info-item')].map((row) => row.textContent);
@@ -73,7 +73,7 @@ describe('PhotoInfoPanel', () => {
 
   it('follows the link of an album and of each person without following the href', () => {
     const onFollow = vi.fn();
-    show(FULL, { onFollow, people: [{ name: 'Ada', slug: 'ada' }, { name: 'Bob', slug: 'bob' }] });
+    show({ ...FULL, faces: [{ name: 'Ada', slug: 'ada' }, { name: 'Bob', slug: 'bob' }, { name: 'Ada', slug: 'ada' }] }, { onFollow });
 
     expect(screen.getByRole('link', { name: /Ada/ }).getAttribute('href')).toBe('#/collections/people/ada');
     fireEvent.click(screen.getByRole('link', { name: 'Trip' }));
