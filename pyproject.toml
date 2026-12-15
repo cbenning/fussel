@@ -37,7 +37,7 @@ dependencies = [
 fussel = "fussel.fussel:main"
 
 [tool.setuptools]
-packages = ["fussel", "fussel.generator"]
+packages = ["fussel", "fussel.generator", "fussel.generator.privacy"]
 
 [tool.setuptools.package-data]
 # web_dist is the prebuilt web app. Build it with `make build-web` before building the package.
