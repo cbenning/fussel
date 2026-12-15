@@ -13,7 +13,8 @@ from PIL.PngImagePlugin import PngInfo
 
 from fussel.generator import generate
 from fussel.generator.config import Config
-from fussel.generator.generate import People, Photo
+from fussel.generator.generate import Photo
+from fussel.generator.people import People
 
 HAS_AVIF = features.check("avif")
 HAS_WEBP = features.check("webp")

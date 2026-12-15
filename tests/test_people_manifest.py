@@ -5,7 +5,8 @@ Tests for the people.json manifest that other sites can fetch.
 import json
 import os
 
-from fussel.generator.generate import Person, Photo
+from fussel.generator.generate import Photo
+from fussel.generator.people import Person
 from fussel.generator.people_manifest import build_people_manifest, write_people_manifest
 
 
