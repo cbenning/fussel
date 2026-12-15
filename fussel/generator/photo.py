@@ -12,6 +12,7 @@ from PIL.Image import registered_extensions
 from rich import print
 
 from .config import Config
+from .imaging import apply_watermark, calculate_new_size
 from .metadata import (
     EXIF_DATE_TAGS,
     XMP_DATE_FIELDS,
@@ -26,7 +27,7 @@ from .metadata import (
     shot_info,
 )
 from .privacy import copy_without_location, scrub_file
-from .util import apply_watermark, calculate_new_size, extract_extension, quote_url
+from .util import extract_extension, quote_url
 
 
 class PhotoProcessingFailure(Exception):

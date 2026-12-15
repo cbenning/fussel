@@ -9,9 +9,10 @@ from PIL import Image
 from rich import print
 from rich.markup import escape
 
+from .facecrop import calculate_face_crop_dimensions
 from .metadata import is_valid_face_area, iter_xmp_packets, parse_xmp_soup, region_field
 from .singleton import Singleton
-from .util import calculate_face_crop_dimensions, extract_extension, find_unique_slug, quote_url
+from .util import extract_extension, find_unique_slug, quote_url
 
 
 @dataclass

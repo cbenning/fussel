@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.albums import Album, Albums
+from fussel.generator.albums import Album, Albums, pick_album_thumbnail
 from fussel.generator.config import Config
 from fussel.generator.photo import Photo
 
@@ -323,3 +323,42 @@ class TestProcessPathOrder:
             albums.process_path(str(tmp_path), "/output", "/external", Mock())
 
         assert seen == ["Trip", "beach", "trip!"]
+
+
+class TestPickAlbumThumbnail:
+    """Tests for pick_album_thumbnail function."""
+
+    def test_pick_thumbnail_with_photos(self):
+        """Test picking thumbnail when photos exist."""
+        mock_photo = Mock()
+        mock_photo.thumb = "/path/to/thumb.jpg"
+        album_photos = [mock_photo]
+
+        result = pick_album_thumbnail(album_photos)
+        assert result == "/path/to/thumb.jpg"
+
+    def test_pick_thumbnail_empty_list(self):
+        """Test picking thumbnail when no photos exist."""
+        album_photos = []
+        result = pick_album_thumbnail(album_photos)
+        assert result == ""
+
+    def test_pick_thumbnail_first_photo(self):
+        """Test that first photo's thumbnail is selected."""
+        mock_photo1 = Mock()
+        mock_photo1.thumb = "/path/to/thumb1.jpg"
+        mock_photo2 = Mock()
+        mock_photo2.thumb = "/path/to/thumb2.jpg"
+        album_photos = [mock_photo1, mock_photo2]
+
+        result = pick_album_thumbnail(album_photos)
+        assert result == "/path/to/thumb1.jpg"
+
+    def test_pick_album_thumbnail_none_thumb(self):
+        """Test picking thumbnail when first photo has no thumb."""
+        mock_photo = Mock()
+        mock_photo.thumb = None
+        album_photos = [mock_photo]
+
+        result = pick_album_thumbnail(album_photos)
+        assert result is None
