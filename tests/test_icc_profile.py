@@ -7,7 +7,7 @@ Without it, a Display P3 or Adobe RGB photo is shown with the wrong colours.
 import pytest
 from PIL import Image, ImageCms
 
-from fussel.generator.util import apply_watermark
+from fussel.generator.imaging import apply_watermark
 from tests.test_format_support import (
     ALL_FORMATS,
     SIZE,

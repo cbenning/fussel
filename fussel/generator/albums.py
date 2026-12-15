@@ -13,7 +13,7 @@ from .config import Config
 from .people import People
 from .photo import process_photo_job
 from .singleton import Singleton
-from .util import find_unique_slug, is_supported_album, is_supported_photo, pick_album_thumbnail
+from .util import find_unique_slug, is_supported_album, is_supported_photo
 
 
 class Album:
@@ -30,6 +30,12 @@ class Album:
 def _entries(folder):
     """The paths inside folder, sorted so that names which slugify the same get the same slugs on every run."""
     return [os.path.join(folder, name) for name in sorted(os.listdir(folder))]
+
+
+def pick_album_thumbnail(album_photos):
+    if len(album_photos) > 0:
+        return album_photos[0].thumb
+    return ""
 
 
 def _is_hidden(path):
