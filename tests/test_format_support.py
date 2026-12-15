@@ -11,10 +11,10 @@ from PIL import Image, features
 from PIL.ExifTags import IFD, Base
 from PIL.PngImagePlugin import PngInfo
 
-from fussel.generator import generate
+from fussel.generator import photo as photo_module
 from fussel.generator.config import Config
-from fussel.generator.generate import Photo
 from fussel.generator.people import People
+from fussel.generator.photo import Photo
 
 HAS_AVIF = features.check("avif")
 HAS_WEBP = features.check("webp")
@@ -557,7 +557,7 @@ class TestWatermark:
             }
         )
         photo = save_image(tmp_path / "img.jpg")
-        spy = mocker.spy(generate, "apply_watermark")
+        spy = mocker.spy(photo_module, "apply_watermark")
 
         process(tmp_path, photo)
         process(tmp_path, photo)
@@ -575,7 +575,7 @@ class TestWatermark:
             }
         )
         photo = save_image(tmp_path / "img.jpg")
-        spy = mocker.spy(generate, "apply_watermark")
+        spy = mocker.spy(photo_module, "apply_watermark")
 
         process(tmp_path, photo)
         process(tmp_path, photo)
