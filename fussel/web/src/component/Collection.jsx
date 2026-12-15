@@ -19,6 +19,7 @@ import "./Collection.css";
 import TimelineScrollbar from "./TimelineScrollbar";
 import FaceTagOverlay from "./FaceTagOverlay";
 import PhotoInfoPanel from "./PhotoInfoPanel";
+import PhotosControls from "./PhotosControls";
 import { collectionPath, photoKey, photoPath } from "./photoPaths";
 import Icon from "./Icon";
 
@@ -43,8 +44,6 @@ class Collection extends Component {
       // Photos-specific state
       sortOrder: readSetting('fussel_photos_sortOrder') || 'desc',
       selectedPeople: [],
-      peopleFilterOpen: false,
-      peopleFilterSearch: '',
       headerHeight: 0
     };
     this.swiperRef = null;
@@ -342,34 +341,9 @@ class Collection extends Component {
     return this._displayPhotos;
   }
 
-  handleSortOrderChange = (e) => {
-    const newSortOrder = e.target.value;
-    this.setState({ sortOrder: newSortOrder });
-    saveSetting('fussel_photos_sortOrder', newSortOrder);
-  }
-
-  handlePeopleFilterChange = (e) => {
-    const selectedOptions = Array.from(e.target.selectedOptions, option => option.value);
-    this.setState({ selectedPeople: selectedOptions });
-  }
-
-  togglePeopleFilter = () => {
-    this.setState(prevState => ({ 
-      peopleFilterOpen: !prevState.peopleFilterOpen,
-      peopleFilterSearch: '' // Clear search when closing
-    }));
-  }
-
-  handlePeopleFilterKeyDown = (e) => {
-    if (e.key === 'Escape' && this.state.peopleFilterOpen) {
-      e.stopPropagation();
-      this.setState({ peopleFilterOpen: false, peopleFilterSearch: '' });
-      this.peopleFilterRef?.querySelector('.people-filter-trigger')?.focus();
-    }
-  }
-
-  handlePeopleFilterSearch = (e) => {
-    this.setState({ peopleFilterSearch: e.target.value });
+  handleSortOrderChange = (sortOrder) => {
+    this.setState({ sortOrder });
+    saveSetting('fussel_photos_sortOrder', sortOrder);
   }
 
   togglePersonSelection = (personSlug) => {
@@ -380,12 +354,6 @@ class Collection extends Component {
         : [...prevState.selectedPeople, personSlug];
       return { selectedPeople: newSelected };
     });
-  }
-
-  handleClickOutside = (e) => {
-    if (this.peopleFilterRef && !this.peopleFilterRef.contains(e.target)) {
-      this.setState({ peopleFilterOpen: false, peopleFilterSearch: '' });
-    }
   }
 
   // Keep the pan offset within the zoomed image's overflow at the given zoom
@@ -631,8 +599,6 @@ class Collection extends Component {
 
   componentDidMount() {
     window.addEventListener('keydown', this.handleKeyDown, true);
-    // Close people filter dropdown when clicking outside
-    document.addEventListener('click', this.handleClickOutside);
     // Detect the back button closing the viewer, whether it was opened by a click or a deep link
     window.addEventListener('hashchange', this.modalStateTracker, false);
     window.addEventListener('resize', this.updateHeaderHeight);
@@ -684,7 +650,6 @@ class Collection extends Component {
 
   componentWillUnmount() {
     window.removeEventListener('keydown', this.handleKeyDown, true);
-    document.removeEventListener('click', this.handleClickOutside);
     window.removeEventListener('hashchange', this.modalStateTracker, false);
     window.removeEventListener('resize', this.updateHeaderHeight);
     // Clean up drag listeners and pending frames and timers
@@ -765,121 +730,13 @@ class Collection extends Component {
           </div>
         </section>
         {isPhotos && (
-          <div className="photos-controls field is-grouped is-grouped-multiline" style={{ marginBottom: '20px' }}>
-            <div className="field">
-              <label className="label" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Date order</label>
-              <div className="control">
-                <div className="select is-small">
-                  <select value={this.state.sortOrder} onChange={this.handleSortOrderChange}>
-                    <option value="desc">Newest first</option>
-                    <option value="asc">Oldest first</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            {people_data && Object.keys(people_data).length > 0 && (
-              <div className="field">
-                <label className="label" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Filter by people</label>
-                <div className="control">
-                  <div 
-                    ref={el => this.peopleFilterRef = el}
-                    className="people-filter-dropdown" 
-                    onKeyDown={this.handlePeopleFilterKeyDown}
-                    style={{ position: 'relative', minWidth: '200px' }}
-                  >
-                    <button
-                      type="button"
-                      className="people-filter-trigger"
-                      aria-expanded={this.state.peopleFilterOpen}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        this.togglePeopleFilter();
-                      }}
-                    >
-                      {this.state.selectedPeople.length === 0 
-                        ? 'Select people...'
-                        : `${this.state.selectedPeople.length} ${this.state.selectedPeople.length === 1 ? 'person' : 'people'} selected`
-                      }
-                      <span style={{ position: 'absolute', right: '0.625em', top: '50%', transform: 'translateY(-50%)' }}>
-                        <Icon name={`chevron-${this.state.peopleFilterOpen ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }} />
-                      </span>
-                    </button>
-                    {this.state.peopleFilterOpen && (
-                      <div 
-                        className="people-filter-dropdown-menu" 
-                        tabIndex={-1}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="people-filter-search">
-                          <input
-                            type="text"
-                            className="input is-small"
-                            placeholder="Search people..."
-                            value={this.state.peopleFilterSearch}
-                            onChange={this.handlePeopleFilterSearch}
-                            style={{
-                              width: '100%',
-                              fontSize: '0.875rem',
-                              padding: '0.375em 0.625em'
-                            }}
-                            autoFocus
-                          />
-                        </div>
-                        <div style={{ overflowY: 'auto', maxHeight: '250px' }}>
-                          {(() => {
-                            // Get all people, sorted alphabetically
-                            const allPeople = Object.keys(people_data)
-                              .map(slug => ({ slug, name: people_data[slug].name }))
-                              .sort((a, b) => a.name.localeCompare(b.name));
-                            
-                            // Filter by search query
-                            const filtered = this.state.peopleFilterSearch
-                              ? allPeople.filter(p => 
-                                  p.name.toLowerCase().includes(this.state.peopleFilterSearch.toLowerCase())
-                                )
-                              : allPeople;
-                            
-                            // Show selected first, then others
-                            const selected = filtered.filter(p => this.state.selectedPeople.includes(p.slug));
-                            const unselected = filtered.filter(p => !this.state.selectedPeople.includes(p.slug));
-                            const sorted = [...selected, ...unselected];
-                            
-                            return sorted.map(({ slug, name }) => (
-                              <div
-                                key={slug}
-                                className={`people-filter-option${this.state.selectedPeople.includes(slug) ? ' is-selected' : ''}`}
-                                onClick={() => this.togglePersonSelection(slug)}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={this.state.selectedPeople.includes(slug)}
-                                  onChange={() => {}} // Handled by parent onClick
-                                  style={{ cursor: 'pointer' }}
-                                />
-                                <span>{name}</span>
-                              </div>
-                            ));
-                          })()}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-            {this.state.selectedPeople.length > 0 && (
-              <div className="field is-align-self-flex-end">
-                <div className="control">
-                  <button 
-                    className="button is-small is-light"
-                    onClick={() => this.setState({ selectedPeople: [] })}
-                  >
-                    Clear filter
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <PhotosControls
+            sortOrder={this.state.sortOrder}
+            onSortOrderChange={this.handleSortOrderChange}
+            selectedPeople={this.state.selectedPeople}
+            onTogglePerson={this.togglePersonSelection}
+            onClearPeople={() => this.setState({ selectedPeople: [] })}
+          />
         )}
         <div 
           ref={this.galleryContainerRef}
