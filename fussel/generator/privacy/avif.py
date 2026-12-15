@@ -79,13 +79,8 @@ def _avif_item_extents(data, start, idat):
     return items
 
 
-def clean(data):
-    """Blank every byte of item data that is not picture data, keeping all offsets.
-
-    Image sequences (moov) and files with unknown boxes or properties are refused.
-    """
-    out = bytearray(data)
-    top = list(_boxes(data, 0, len(data)))
+def _meta_children(data, top):
+    """The boxes inside the single meta box, after checking that the file has only boxes this code knows."""
     if {kind for kind, _, _ in top} - {b"ftyp", b"meta", b"mdat", b"free", b"skip"}:
         raise ValueError("unsupported top level box")
     metas = [(body, end) for kind, body, end in top if kind == b"meta"]
@@ -97,47 +92,68 @@ def clean(data):
         kinds
     ):
         raise ValueError("unsupported meta box")
-    meta = {kind: (body, end) for kind, body, end in children}
-    for kind, body, end in _boxes(data, *meta[b"iprp"]):
+    return children
+
+
+def _check_properties(data, iprp):
+    """Refuse an item property box that holds a property this code does not know."""
+    for kind, body, end in _boxes(data, *iprp):
         if kind == b"ipco":
             if {k for k, _, _ in _boxes(data, body, end)} - _AVIF_PROPERTIES:
                 raise ValueError("unsupported item property")
         elif kind != b"ipma":
             raise ValueError("unsupported item property box")
+
+
+def _inside(regions, start, end):
+    return any(low <= start and end <= high for low, high in regions)
+
+
+def _rewrite_exif_item(data, out, found, regions, pictures):
+    """Replace an EXIF item in out by its cleaned block. The item keeps its place and size."""
+    if len(found) != 1 or not _inside(regions, *found[0]):
+        raise ValueError("unsupported EXIF item")
+    start, end = found[0]
+    if any(start < high and low < end for low, high in pictures):
+        raise ValueError("EXIF item overlaps picture data")
+    payload = data[start:end]
+    header = struct.unpack_from(">I", payload)[0]
+    prefix, tiff = payload[4 : 4 + header], payload[4 + header :]
+    cleaned = clean_exif(tiff)
+    if prefix in (b"", b"Exif\x00\x00") and cleaned == tiff:
+        out[start:end] = payload
+        return
+    # The EXIF item must stay a valid block, in the same space, or the decoder rejects the file
+    block = bytes(4) + (cleaned or EMPTY_TIFF)
+    if len(block) > end - start:
+        raise ValueError("cannot rewrite the EXIF item")
+    out[start:end] = block.ljust(end - start, b"\x00")
+
+
+def clean(data):
+    """Blank every byte of item data that is not picture data, keeping all offsets.
+
+    Image sequences (moov) and files with unknown boxes or properties are refused.
+    """
+    out = bytearray(data)
+    top = list(_boxes(data, 0, len(data)))
+    children = _meta_children(data, top)
+    meta = {kind: (body, end) for kind, body, end in children}
+    _check_properties(data, meta[b"iprp"])
     types = _avif_item_types(data, *meta[b"iinf"])
     extents = _avif_item_extents(data, meta[b"iloc"][0], meta.get(b"idat"))
     regions = [(body, end) for kind, body, end in top if kind == b"mdat"]
     if b"idat" in meta:
         regions.append(meta[b"idat"])
 
-    def inside_a_region(start, end):
-        return any(low <= start and end <= high for low, high in regions)
-
     pictures = [e for item, found in extents.items() if types.get(item) in _AVIF_IMAGE_ITEMS for e in found]
-    if not all(inside_a_region(*extent) for extent in pictures):
+    if not all(_inside(regions, *extent) for extent in pictures):
         raise ValueError("picture data outside the data boxes")
     for low, high in regions + [(body, end) for kind, body, end in top + children if kind in (b"free", b"skip")]:
         out[low:high] = bytes(high - low)
     for start, end in pictures:
         out[start:end] = data[start:end]
     for item, found in extents.items():
-        if types.get(item) != b"Exif":
-            continue
-        if len(found) != 1 or not inside_a_region(*found[0]):
-            raise ValueError("unsupported EXIF item")
-        start, end = found[0]
-        if any(start < high and low < end for low, high in pictures):
-            raise ValueError("EXIF item overlaps picture data")
-        payload = data[start:end]
-        header = struct.unpack_from(">I", payload)[0]
-        prefix, tiff = payload[4 : 4 + header], payload[4 + header :]
-        cleaned = clean_exif(tiff)
-        if prefix in (b"", b"Exif\x00\x00") and cleaned == tiff:
-            out[start:end] = payload
-            continue
-        # The EXIF item must stay a valid block, in the same space, or the decoder rejects the file
-        block = bytes(4) + (cleaned or EMPTY_TIFF)
-        if len(block) > end - start:
-            raise ValueError("cannot rewrite the EXIF item")
-        out[start:end] = block.ljust(end - start, b"\x00")
+        if types.get(item) == b"Exif":
+            _rewrite_exif_item(data, out, found, regions, pictures)
     return bytes(out)
