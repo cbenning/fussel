@@ -157,85 +157,91 @@ def write_json(path, data):
 
 class SiteGenerator:
     def __init__(self, yaml_config):
-
         Config.init(yaml_config)
 
         self.yaml_config = yaml_config
-        self.unique_person_slugs = {}
 
     def generate(self):
+        config = Config.instance()
+        self._check_setup()
 
-        if Config.instance().watermark_enabled and not os.path.isfile(Config.instance().watermark_path):
-            print(
-                f"[red]Watermark image not found:[/red] [magenta]{Config.instance().watermark_path}[/magenta]\n"
-                "Set gallery.watermark.path to an existing image, or set gallery.watermark.enable to False."
-            )
-            raise SystemExit(1)
-        if Config.instance().watermark_enabled:
-            _check_watermark(Config.instance().watermark_path)
-
-        check_output_outside_input(Config.instance().input_photos_dir, Config.instance().output_path)
-
-        print(f"[bold]Generating site from [magenta]{Config.instance().input_photos_dir}[magenta][/bold]")
-        site_root = Config.instance().output_path
-        output_photos_path = os.path.join(site_root, "static", "_gallery")
-        output_data_path = os.path.join(output_photos_path, "data")
+        print(f"[bold]Generating site from [magenta]{config.input_photos_dir}[magenta][/bold]")
+        site_root = config.output_path
+        gallery_path = os.path.join(site_root, "static", "_gallery")
+        data_path = os.path.join(gallery_path, "data")
+        albums_path = os.path.join(gallery_path, "albums")
         # URLs, not file paths: posixpath keeps "/" on every OS, and no normpath, which turns "https://" into "https:/"
-        external_root = posixpath.join(Config.instance().http_root, "static", "_gallery", "albums")
+        external_root = posixpath.join(config.http_root, "static", "_gallery", "albums")
 
-        # Paths
-        output_albums_data_file = os.path.join(output_data_path, "albums.json")
-        output_people_data_file = os.path.join(output_data_path, "people.json")
-        output_site_data_file = os.path.join(output_data_path, "site.json")
-        output_photos_data_file = os.path.join(output_data_path, "photos.json")
-        output_albums_photos_path = os.path.join(output_photos_path, "albums")
-
-        keep_gps = Config.instance().exif_gps
         # Originals that must not stay published: any without GPS checks, or all of them with downloads off
-        remove_old_originals = not keep_gps or not Config.instance().allow_download
+        remove_old_originals = not config.exif_gps or not config.allow_download
         if remove_old_originals:
-            check_gallery_is_separate(Config.instance().input_photos_dir, site_root)
+            check_gallery_is_separate(config.input_photos_dir, site_root)
 
-        # Cleanup and prep of deploy space
-        if Config.instance().overwrite:
-            shutil.rmtree(output_photos_path, ignore_errors=True)
+        self._prepare_output(gallery_path, data_path, albums_path)
 
-        os.makedirs(output_photos_path, exist_ok=True)
-        shutil.rmtree(output_data_path, ignore_errors=True)
-        os.makedirs(output_data_path, exist_ok=True)
-
-        # Before anything else, so that nothing from an earlier run keeps a location, even if this run stops early
-        if not keep_gps:
-            scrub_gallery(output_albums_photos_path)
-
-        Albums.instance().process_path(
-            Config.instance().input_photos_dir, output_albums_photos_path, external_root, self.yaml_config
-        )
+        Albums.instance().process_path(config.input_photos_dir, albums_path, external_root, self.yaml_config)
 
         if remove_old_originals:
             remove_unpublished_originals(
-                output_albums_photos_path,
-                Albums.instance().original_files(output_albums_photos_path) | People.instance().thumbnail_files,
+                albums_path,
+                Albums.instance().original_files(albums_path) | People.instance().thumbnail_files,
             )
 
-        write_json(output_albums_data_file, Albums.instance())
-        write_json(output_people_data_file, People.instance())
+        self._write_data(site_root, data_path)
+
+    @staticmethod
+    def _check_setup():
+        """Exit before any work if the watermark cannot be used or the output folder is among the photos."""
+        config = Config.instance()
+        if config.watermark_enabled:
+            if not os.path.isfile(config.watermark_path):
+                print(
+                    f"[red]Watermark image not found:[/red] [magenta]{config.watermark_path}[/magenta]\n"
+                    "Set gallery.watermark.path to an existing image, or set gallery.watermark.enable to False."
+                )
+                raise SystemExit(1)
+            _check_watermark(config.watermark_path)
+
+        check_output_outside_input(config.input_photos_dir, config.output_path)
+
+    @staticmethod
+    def _prepare_output(gallery_path, data_path, albums_path):
+        """Clear what an earlier run left that this run must not keep."""
+        if Config.instance().overwrite:
+            shutil.rmtree(gallery_path, ignore_errors=True)
+
+        os.makedirs(gallery_path, exist_ok=True)
+        shutil.rmtree(data_path, ignore_errors=True)
+        os.makedirs(data_path, exist_ok=True)
+
+        # Before anything else, so that nothing from an earlier run keeps a location, even if this run stops early
+        if not Config.instance().exif_gps:
+            scrub_gallery(albums_path)
+
+    @staticmethod
+    def _write_data(site_root, data_path):
+        """Write the JSON files the web app reads, and the people manifest other sites fetch."""
+        config = Config.instance()
+        write_json(os.path.join(data_path, "albums.json"), Albums.instance())
+        write_json(os.path.join(data_path, "people.json"), People.instance())
 
         # people.json sits at the site root for other sites to fetch
         write_people_manifest(
             site_root,
             People.instance().people,
-            Config.instance().people_enabled,
-            Config.instance().people_manifest_photos,
+            config.people_enabled,
+            config.people_manifest_photos,
         )
 
         # Always write photos.json so the web app can fetch it
-        if Config.instance().photos_enabled:
+        photos_file = os.path.join(data_path, "photos.json")
+        if config.photos_enabled:
             photos = Photos.instance()
             photos.collect_all_photos()
             photos.sort_photos()
-            write_json(output_photos_data_file, photos)
+            write_json(photos_file, photos)
         else:
-            write_json(output_photos_data_file, [])
+            write_json(photos_file, [])
 
-        write_json(output_site_data_file, Site.instance())
+        write_json(os.path.join(data_path, "site.json"), Site.instance())
