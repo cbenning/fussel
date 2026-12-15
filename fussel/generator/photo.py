@@ -35,6 +35,11 @@ class PhotoProcessingFailure(Exception):
         super().__init__(self.message)
 
 
+def _file_url(external_path, file_path):
+    """The URL of a generated file in an album's output folder."""
+    return "%s/%s" % (quote_url(external_path), quote(os.path.basename(file_path)))
+
+
 class Photo:
     def __init__(self, name, width, height, src, thumb, slug, srcSet, originalSrc=None, date=None):
 
@@ -151,124 +156,27 @@ class Photo:
             output_path, "original_%s%s" % (os.path.basename(slug), extract_extension(photo))
         )
 
-        # Verify original first to avoid PIL errors later when generating thumbnails etc
-        try:
-            with Image.open(photo) as im:
-                actual_format = im.format
-                im.verify()
-            # Unfortunately verify only catches a few defective images, this transpose catches more. Verify requires subsequent reopen according to Pillow docs.
-            with Image.open(photo) as im2:
-                im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is
-                # open. After the transpose, so that a failure to decode is not hidden by reading the metadata.
-                date_str = cls._extract_date(photo, im2)
-                exif_data = cls._extract_exif(photo, im2)
-        except Exception as e:
-            raise PhotoProcessingFailure(message="Image Verification: " + str(e))
-
-        # Resized copies are saved by extension, so a mismatch (e.g. a PNG named .jpg) can fail or re-encode
-        extension = extract_extension(photo)
-        expected_format = registered_extensions().get(extension)
-        if expected_format and {"MPO": "JPEG"}.get(actual_format, actual_format) != expected_format:
-            raise PhotoProcessingFailure(
-                message=f"{actual_format} image found but file has a {extension} extension, rename it to match"
-            )
-
-        keep_gps = Config.instance().exif_gps
-        # With downloads off no original is published. Copies from earlier runs are removed after the run.
-        has_original = Config.instance().allow_download
-        # Only copy if overwrite explicitly asked for or if doesn't exist. Without GPS, an earlier copy is
-        # also cleaned, and replaced if that is not possible.
-        if has_original and (
-            Config.instance().overwrite
-            or not os.path.exists(new_original_photo)
-            or not (keep_gps or scrub_file(new_original_photo))
-        ):
-            print(f" ----> Copying to [magenta]{new_original_photo}[/magenta]")
-            if keep_gps:
-                shutil.copyfile(photo, new_original_photo)
-            elif not copy_without_location(photo, new_original_photo):
-                has_original = False
-                print(
-                    f"[yellow]Publishing without a downloadable original:[/yellow] [magenta]{photo}[/magenta] "
-                    "cannot be shown to be free of location data"
-                )
+        date_str, exif_data = cls._verify(photo)
+        has_original = cls._copy_original(photo, new_original_photo)
 
         # Resize from the copy, so the input is read only twice, which matters on a network share. The copy
         # keeps the EXIF orientation. Without a copy, read the input itself.
         resize_from = new_original_photo if has_original else photo
 
-        try:
-            with Image.open(resize_from) as im:
-                width, height = im.size
-                # EXIF orientations 5-8 are 90 degree rotations, so the upright copies have width and height swapped
-                if im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
-                    width, height = height, width
-                original_size = (width, height)
-        except UnidentifiedImageError as e:
-            if os.path.exists(new_original_photo):
-                os.remove(new_original_photo)
-            raise PhotoProcessingFailure(message=str(e))
-
-        sizes = Config.instance().photo_sizes
-        largest_src = None
-        generated = set()  # files written in this run
-        smallest_src = None
-
-        srcSet = {}
-
-        msg = " ------> Generating photo sizes: "
-        for i, size in enumerate(sizes):
-            new_size = calculate_new_size(original_size, size)
-            new_sub_photo = os.path.join(
-                output_path, "%sx%s_%s%s" % (new_size[0], new_size[1], os.path.basename(slug), extract_extension(photo))
-            )
-            largest_src = new_sub_photo
-            if smallest_src is None:
-                smallest_src = new_sub_photo
-
-            # Only generate if overwrite explicitly asked for or if doesn't exist
-            msg += f"[cyan]{new_size[0]}x{new_size[1]}[/cyan] "
-            # Sizes larger than the photo all map to the same file, so skip one already written in this run
-            if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
-                with Image.open(resize_from) as im:
-                    # Keep the colour profile, or Display P3 and Adobe RGB photos change colour
-                    icc_profile = im.info.get("icc_profile")
-                    # Resized copies carry no EXIF orientation tag, so turn the pixels upright here
-                    im = ImageOps.exif_transpose(im)
-                    im.thumbnail(new_size)
-                    im.save(new_sub_photo, icc_profile=icc_profile)
-                # Pillow carries some metadata over to the resized copy
-                if not keep_gps and not scrub_file(new_sub_photo):
-                    os.remove(new_sub_photo)
-                    raise PhotoProcessingFailure(message="cannot remove metadata from the resized copy")
-                # Watermark every size as soon as it is written. A rerun skips files that exist, so a copy
-                # that could not be watermarked must not stay behind.
-                if Config.instance().watermark_enabled:
-                    try:
-                        with Image.open(Config.instance().watermark_path) as watermark_im:
-                            apply_watermark(new_sub_photo, watermark_im, Config.instance().watermark_ratio)
-                    except Exception as e:
-                        os.remove(new_sub_photo)
-                        raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
-                generated.add(new_sub_photo)
-            # Keyed by the width asked for, as in an HTML srcset descriptor, e.g. "500w". The file can be
-            # a pixel narrower, because resizing keeps the aspect ratio.
-            srcSet["%dw" % new_size[0]] = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_sub_photo)))
-
-        print(msg)
+        width, height = cls._upright_size(resize_from, new_original_photo)
+        srcSet, smallest_src, largest_src = cls._write_sizes(
+            resize_from, photo, slug, output_path, external_path, (width, height)
+        )
 
         # Construct original photo path for downloads
-        original_src = None
-        if has_original:
-            original_src = "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_original_photo)))
+        original_src = _file_url(external_path, new_original_photo) if has_original else None
 
         photo_obj = Photo(
             filename,
             width,
             height,
-            "%s/%s" % (quote_url(external_path), quote(os.path.basename(largest_src))),
-            "%s/%s" % (quote_url(external_path), quote(os.path.basename(smallest_src))),
+            _file_url(external_path, largest_src),
+            _file_url(external_path, smallest_src),
             slug,
             srcSet,
             original_src,
@@ -291,6 +199,128 @@ class Photo:
             )
 
         return photo_obj
+
+    @classmethod
+    def _verify(cls, photo):
+        """Check that the file decodes and has the format its extension says. Return its date and EXIF data."""
+        # Verify original first to avoid PIL errors later when generating thumbnails etc
+        try:
+            with Image.open(photo) as im:
+                actual_format = im.format
+                im.verify()
+            # Unfortunately verify only catches a few defective images, this transpose catches more. Verify requires subsequent reopen according to Pillow docs.
+            with Image.open(photo) as im2:
+                im2.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                # Extract date and EXIF metadata from the ORIGINAL file (before copying/modifying) while it is
+                # open. After the transpose, so that a failure to decode is not hidden by reading the metadata.
+                date_str = cls._extract_date(photo, im2)
+                exif_data = cls._extract_exif(photo, im2)
+        except Exception as e:
+            raise PhotoProcessingFailure(message="Image Verification: " + str(e))
+
+        # Resized copies are saved by extension, so a mismatch (e.g. a PNG named .jpg) can fail or re-encode
+        extension = extract_extension(photo)
+        expected_format = registered_extensions().get(extension)
+        if expected_format and {"MPO": "JPEG"}.get(actual_format, actual_format) != expected_format:
+            raise PhotoProcessingFailure(
+                message=f"{actual_format} image found but file has a {extension} extension, rename it to match"
+            )
+        return date_str, exif_data
+
+    @staticmethod
+    def _copy_original(photo, new_original_photo):
+        """Copy the original next to the resized copies for download. Return whether one is published."""
+        keep_gps = Config.instance().exif_gps
+        # With downloads off no original is published. Copies from earlier runs are removed after the run.
+        has_original = Config.instance().allow_download
+        # Only copy if overwrite explicitly asked for or if doesn't exist. Without GPS, an earlier copy is
+        # also cleaned, and replaced if that is not possible.
+        if has_original and (
+            Config.instance().overwrite
+            or not os.path.exists(new_original_photo)
+            or not (keep_gps or scrub_file(new_original_photo))
+        ):
+            print(f" ----> Copying to [magenta]{new_original_photo}[/magenta]")
+            if keep_gps:
+                shutil.copyfile(photo, new_original_photo)
+            elif not copy_without_location(photo, new_original_photo):
+                has_original = False
+                print(
+                    f"[yellow]Publishing without a downloadable original:[/yellow] [magenta]{photo}[/magenta] "
+                    "cannot be shown to be free of location data"
+                )
+        return has_original
+
+    @staticmethod
+    def _upright_size(resize_from, new_original_photo):
+        """The (width, height) of the photo as the upright resized copies show it."""
+        try:
+            with Image.open(resize_from) as im:
+                width, height = im.size
+                # EXIF orientations 5-8 are 90 degree rotations, so the upright copies have width and height swapped
+                if im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
+                    width, height = height, width
+                return width, height
+        except UnidentifiedImageError as e:
+            if os.path.exists(new_original_photo):
+                os.remove(new_original_photo)
+            raise PhotoProcessingFailure(message=str(e))
+
+    @classmethod
+    def _write_sizes(cls, resize_from, photo, slug, output_path, external_path, original_size):
+        """Write a resized copy for each configured size. Return the srcSet and the smallest and largest file."""
+        largest_src = None
+        generated = set()  # files written in this run
+        smallest_src = None
+
+        srcSet = {}
+
+        msg = " ------> Generating photo sizes: "
+        for size in Config.instance().photo_sizes:
+            new_size = calculate_new_size(original_size, size)
+            new_sub_photo = os.path.join(
+                output_path, "%sx%s_%s%s" % (new_size[0], new_size[1], os.path.basename(slug), extract_extension(photo))
+            )
+            largest_src = new_sub_photo
+            if smallest_src is None:
+                smallest_src = new_sub_photo
+
+            # Only generate if overwrite explicitly asked for or if doesn't exist
+            msg += f"[cyan]{new_size[0]}x{new_size[1]}[/cyan] "
+            # Sizes larger than the photo all map to the same file, so skip one already written in this run
+            if new_sub_photo not in generated and (Config.instance().overwrite or not os.path.exists(new_sub_photo)):
+                cls._write_resized(resize_from, new_sub_photo, new_size)
+                generated.add(new_sub_photo)
+            # Keyed by the width asked for, as in an HTML srcset descriptor, e.g. "500w". The file can be
+            # a pixel narrower, because resizing keeps the aspect ratio.
+            srcSet["%dw" % new_size[0]] = _file_url(external_path, new_sub_photo)
+
+        print(msg)
+        return srcSet, smallest_src, largest_src
+
+    @staticmethod
+    def _write_resized(resize_from, new_sub_photo, new_size):
+        """Save one upright resized copy, with no location data, watermarked when the gallery asks for it."""
+        with Image.open(resize_from) as im:
+            # Keep the colour profile, or Display P3 and Adobe RGB photos change colour
+            icc_profile = im.info.get("icc_profile")
+            # Resized copies carry no EXIF orientation tag, so turn the pixels upright here
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail(new_size)
+            im.save(new_sub_photo, icc_profile=icc_profile)
+        # Pillow carries some metadata over to the resized copy
+        if not Config.instance().exif_gps and not scrub_file(new_sub_photo):
+            os.remove(new_sub_photo)
+            raise PhotoProcessingFailure(message="cannot remove metadata from the resized copy")
+        # Watermark every size as soon as it is written. A rerun skips files that exist, so a copy
+        # that could not be watermarked must not stay behind.
+        if Config.instance().watermark_enabled:
+            try:
+                with Image.open(Config.instance().watermark_path) as watermark_im:
+                    apply_watermark(new_sub_photo, watermark_im, Config.instance().watermark_ratio)
+            except Exception as e:
+                os.remove(new_sub_photo)
+                raise PhotoProcessingFailure(message=f"cannot add the watermark: {e}")
 
 
 def process_photo_job(t):
