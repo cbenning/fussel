@@ -1,6 +1,9 @@
 import React, { Component } from 'react';
 import './Collection.css';
 import { Scheduler } from './browser';
+import {
+  evenLabelTop, groupByMonth, labelTop, maxLabelsFor, pagePosition, selectLabels, thumbGeometry, trackHeight
+} from './timeline';
 
 class TimelineScrollbar extends Component {
   constructor(props) {
@@ -110,40 +113,9 @@ class TimelineScrollbar extends Component {
   }
 
   calculateDatePositions = () => {
-    const { photos } = this.props;
+    const months = groupByMonth(this.props.photos || []);
 
-    if (!photos || photos.length === 0) {
-      this.setState({ datePositions: [], visibleLabels: [] });
-      return;
-    }
-
-    // Group photos by year-month
-    const dateGroups = new Map();
-
-    photos.forEach((photo, index) => {
-      if (!photo.date) return;
-
-      const date = new Date(photo.date);
-      if (isNaN(date.getTime())) return;
-
-      const year = date.getFullYear();
-      const month = date.getMonth();
-      const key = `${year}-${month}`;
-
-      if (!dateGroups.has(key)) {
-        dateGroups.set(key, {
-          key,
-          label: this.formatDate(date),
-          year,
-          month,
-          photos: [],
-          firstIndex: index
-        });
-      }
-      dateGroups.get(key).photos.push({ photo, index });
-    });
-
-    if (dateGroups.size === 0) {
+    if (months.length === 0) {
       this.setState({ datePositions: [], visibleLabels: [] });
       return;
     }
@@ -162,92 +134,42 @@ class TimelineScrollbar extends Component {
             this.scheduler.timeout(() => tryCalculate(attempt + 1), 200);
             return;
           }
-          
+
           if (galleryImages.length === 0) {
             // Give up after attempts
             return;
           }
 
-        const datePositions = [];
-        const { headerHeight } = this.props;
-        
-        dateGroups.forEach((group) => {
-          const firstPhotoIndex = group.firstIndex;
-          
-          const firstPhotoImage = Array.from(galleryImages).find(img => {
-            const photoIndex = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
-            return photoIndex === firstPhotoIndex;
+          const { headerHeight } = this.props;
+          const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+          // Use cached header height for consistency
+          const effectiveHeaderHeight = this.cachedHeaderHeight !== null ? this.cachedHeaderHeight : (headerHeight || 0);
+
+          const datePositions = [];
+          months.forEach((month) => {
+            const firstPhotoImage = Array.from(galleryImages).find(img => {
+              const photoIndex = parseInt(img.getAttribute('data-photo-index') || '-1', 10);
+              return photoIndex === month.firstIndex;
+            });
+
+            if (firstPhotoImage) {
+              const imageTop = firstPhotoImage.getBoundingClientRect().top;
+              datePositions.push({ ...month, position: pagePosition(imageTop, scrollTop, effectiveHeaderHeight) });
+            }
           });
 
-          if (firstPhotoImage) {
-            const imageRect = firstPhotoImage.getBoundingClientRect();
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            
-            // Position relative to document top, accounting for header
-            // Use cached header height for consistency
-            const effectiveHeaderHeight = this.cachedHeaderHeight !== null ? this.cachedHeaderHeight : (headerHeight || 0);
-            const position = imageRect.top + scrollTop - effectiveHeaderHeight;
-            
-            datePositions.push({
-              ...group,
-              position: Math.max(0, position),
-              photoCount: group.photos.length
-            });
-          }
-        });
+          datePositions.sort((a, b) => a.position - b.position);
 
-        // Sort by position
-        datePositions.sort((a, b) => a.position - b.position);
+          // Select visible labels based on available space
+          const track = this.timelineRef.current?.clientHeight || window.innerHeight;
+          const visibleLabels = selectLabels(datePositions, maxLabelsFor(track));
 
-        // Select visible labels based on available space
-        const visibleLabels = this.selectVisibleLabels(datePositions);
-
-        this.setState({ datePositions, visibleLabels });
+          this.setState({ datePositions, visibleLabels });
         });
       });
     };
-    
+
     tryCalculate();
-
-  }
-
-  selectVisibleLabels = (datePositions) => {
-    if (datePositions.length === 0) return [];
-    if (datePositions.length <= 3) return datePositions;
-
-    const timelineHeight = this.timelineRef.current?.clientHeight || window.innerHeight;
-    const minLabelSpacing = 60; // Minimum pixels between labels
-    const maxLabels = Math.floor(timelineHeight / minLabelSpacing);
-
-    if (datePositions.length <= maxLabels) {
-      return datePositions;
-    }
-
-    // Always include first and last
-    const first = datePositions[0];
-    const last = datePositions[datePositions.length - 1];
-
-    const remaining = maxLabels - 2;
-    if (remaining <= 0) {
-      return [first, last];
-    }
-
-    // Fill the rest with the months that have the most photos, back in page order
-    const middlePositions = datePositions.slice(1, -1);
-    const topByCount = [...middlePositions]
-      .sort((a, b) => b.photoCount - a.photoCount)
-      .slice(0, remaining)
-      .sort((a, b) => a.position - b.position);
-
-    return [first, ...topByCount, last];
-  }
-
-  formatDate = (date) => {
-    const year = date.getFullYear();
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const month = monthNames[date.getMonth()];
-    return `${year} ${month}`;
   }
 
   handleLabelClick = (datePosition) => {
@@ -263,100 +185,64 @@ class TimelineScrollbar extends Component {
     const { scrollTop, scrollHeight, clientHeight, navbarHeight, visibleLabels } = this.state;
     const { photos } = this.props;
 
-    // Calculate available height (viewport minus navbar)
-    const availableHeight = clientHeight - navbarHeight;
-    const timelineTop = navbarHeight;
-
     // Always render if we have photos, even if scroll calculations aren't ready yet
     if (!photos || photos.length === 0) {
       return null;
     }
 
+    const timelineTop = navbarHeight;
+    const track = trackHeight(clientHeight, navbarHeight);
+
     // If scrollHeight isn't calculated yet, show a minimal timeline
     if (!scrollHeight || scrollHeight <= clientHeight) {
-      const tempTimelineHeight = availableHeight - 40;
-      const tempLabelPositions = visibleLabels && visibleLabels.length > 0 ? visibleLabels.map((label, index) => {
-        // Distribute labels evenly for now
-        const labelTop = (index / Math.max(1, visibleLabels.length - 1)) * tempTimelineHeight;
-        return { ...label, labelTop: Math.max(0, Math.min(tempTimelineHeight, labelTop)) };
-      }) : [];
-      
       return (
-        <div 
+        <div
           ref={this.timelineRef}
           className="timeline-scrollbar"
           style={{ top: `${timelineTop}px`, bottom: '0' }}
         >
-          <div className="timeline-track" style={{ height: `${tempTimelineHeight}px` }}>
-            {tempLabelPositions.length > 0 ? tempLabelPositions.map((label) => (
+          <div className="timeline-track" style={{ height: `${track}px` }}>
+            {visibleLabels.map((label, index) => (
               <button
                 key={label.key}
                 className="timeline-label"
                 style={{
-                  top: `${label.labelTop}px`
+                  top: `${evenLabelTop(index, visibleLabels.length, track)}px`
                 }}
                 onClick={() => this.handleLabelClick(label)}
                 title={`${label.label} (${label.photoCount} photo${label.photoCount !== 1 ? 's' : ''})`}
               >
                 {label.label}
               </button>
-            )) : null}
+            ))}
           </div>
         </div>
       );
     }
 
-    const timelineHeight = availableHeight - 40; // 40px for margins
-    const scrollableHeight = scrollHeight - clientHeight;
-    const scrollRatio = scrollableHeight > 0 ? scrollTop / scrollableHeight : 0;
-    const thumbHeight = Math.max(20, (clientHeight / scrollHeight) * timelineHeight);
-    const thumbTop = scrollRatio * (timelineHeight - thumbHeight);
-
-    // Calculate label positions relative to timeline
-    // Labels should be positioned where the scroll indicator (thumb) will be when scrolled to that date
-    const labelPositions = visibleLabels && visibleLabels.length > 0 ? visibleLabels.map(label => {
-      // Calculate what scrollTop would be needed to show this date's photos at the top of viewport
-      // label.position is the document position where the photo is (accounting for header)
-      // We need to calculate the scrollTop that would put the scroll indicator at the label position
-      
-      // The scroll indicator position is: scrollRatio * (timelineHeight - thumbHeight)
-      // where scrollRatio = scrollTop / scrollableHeight
-      
-      // First, calculate the scrollTop needed to show this date
-      // The photo position is relative to document top, but we need scrollTop
-      const scrollTopForDate = label.position;
-      
-      // Calculate the scroll ratio for this position
-      const scrollRatioForDate = scrollableHeight > 0 ? scrollTopForDate / scrollableHeight : 0;
-      
-      // Calculate where the scroll indicator (thumb) would be for this scroll position
-      // This is where the label should be positioned
-      const labelTop = scrollRatioForDate * (timelineHeight - thumbHeight) + (thumbHeight / 2);
-      
-      // Ensure label is within bounds
-      return { ...label, labelTop: Math.max(0, Math.min(timelineHeight, labelTop)) };
-    }) : [];
+    const page = { scrollTop, scrollHeight, clientHeight };
+    const thumb = thumbGeometry(page, track);
 
     return (
-      <div 
+      <div
         ref={this.timelineRef}
         className="timeline-scrollbar"
         style={{ top: `${timelineTop}px`, bottom: '0' }}
       >
-        <div className="timeline-track" style={{ height: `${timelineHeight}px`, marginTop: '20px', marginBottom: '20px' }}>
-          <div 
+        <div className="timeline-track" style={{ height: `${track}px`, marginTop: '20px', marginBottom: '20px' }}>
+          <div
             className="timeline-thumb"
             style={{
-              top: `${Math.max(0, Math.min(timelineHeight - thumbHeight, thumbTop))}px`,
-              height: `${thumbHeight}px`
+              top: `${thumb.top}px`,
+              height: `${thumb.height}px`
             }}
           />
-          {labelPositions.length > 0 && labelPositions.map((label) => (
+          {visibleLabels.map((label) => (
             <button
               key={label.key}
               className="timeline-label"
               style={{
-                top: `${label.labelTop}px`
+                top: `${labelTop(label.position, page, track)}px`
               }}
               onClick={() => this.handleLabelClick(label)}
               title={`${label.label} (${label.photoCount} photo${label.photoCount !== 1 ? 's' : ''})`}
