@@ -59,6 +59,26 @@ class TestCalculateNewSize:
         assert result[0] == 500
         assert result[1] == 1500  # Maintains aspect ratio
 
+    @pytest.mark.parametrize(
+        "input_size, desired_width, expected",
+        [
+            # Dividing floats used to give one pixel too few in these cases
+            ((6880, 15987), 769, (769, 1786)),
+            ((929, 12774), 915, (915, 12581)),
+            ((7098, 952), 3458, (3458, 463)),
+            # 9335 * 768 / 14936 is exactly 480, which dividing floats gave as 479
+            ((14936, 9335), 768, (768, 480)),
+        ],
+    )
+    def test_width_is_exactly_the_one_asked_for(self, input_size, desired_width, expected):
+        assert calculate_new_size(input_size, (desired_width, desired_width)) == expected
+
+    def test_width_is_exact_for_many_sizes(self):
+        for width in range(501, 6000, 7):
+            for desired_width in (500, 768, 1500):
+                new_width, _ = calculate_new_size((width, 3 * width // 2), (desired_width, desired_width))
+                assert new_width == min(width, desired_width)
+
 
 class TestApplyWatermark:
     """Tests for apply_watermark function."""

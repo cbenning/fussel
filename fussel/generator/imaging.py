@@ -4,10 +4,16 @@ from PIL import Image
 
 
 def calculate_new_size(input_size, desired_size):
-    if input_size[0] <= desired_size[0]:
+    """The (width, height) to resize a photo to: as wide as asked, with the height following its aspect ratio.
+
+    Only the width of desired_size is used. A photo that is not wider than that keeps its size.
+    """
+    width, height = input_size
+    desired_width = desired_size[0]
+    if width <= desired_width:
         return input_size
-    reduction_factor = input_size[0] / desired_size[0]
-    return int(input_size[0] / reduction_factor), int(input_size[1] / reduction_factor)
+    # Whole-number arithmetic: dividing floats can land just under the width and truncate to one pixel less
+    return desired_width, height * desired_width // width
 
 
 def apply_watermark(base_image_path, watermark_image, watermark_ratio):
