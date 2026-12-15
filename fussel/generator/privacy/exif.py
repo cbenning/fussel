@@ -2,35 +2,71 @@
 
 import struct
 
+from PIL.ExifTags import Base
+
 # EXIF (TIFF) field types
 _TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
 _TEXT = (2,)
 _NUMBER = (1, 3, 4, 5, 8, 9, 10, 11, 12)
 _VERSION = (7,)
-_EXIF_IFD_POINTER = 34665
+_EXIF_IFD_POINTER = Base.ExifOffset
 
 # Tags kept from the base IFD: make, model, orientation, resolution, software, date, artist, YCbCr positioning, copyright
 _BASE_TAGS = {
-    271: _TEXT,
-    272: _TEXT,
-    274: _NUMBER,
-    282: _NUMBER,
-    283: _NUMBER,
-    296: _NUMBER,
-    305: _TEXT,
-    306: _TEXT,
-    315: _TEXT,
-    531: _NUMBER,
-    33432: _TEXT,
+    **dict.fromkeys((Base.Make, Base.Model, Base.Software, Base.DateTime, Base.Artist, Base.Copyright), _TEXT),
+    **dict.fromkeys(
+        (Base.Orientation, Base.XResolution, Base.YResolution, Base.ResolutionUnit, Base.YCbCrPositioning), _NUMBER
+    ),
     _EXIF_IFD_POINTER: (4, 13),
 }
 # Tags kept from the Exif sub-IFD: versions, dates, lens and shot settings. No maker note and no user comment.
 _SHOT_TAGS = {
-    **dict.fromkeys((36867, 36868, 37520, 37521, 37522, 42035, 42036), _TEXT),
-    **dict.fromkeys((36864, 37121, 40960), _VERSION),
     **dict.fromkeys(
-        (33434, 33437, 34850, 34855, 34864, 37377, 37378, 37379, 37380, 37381, 37382, 37383, 37384, 37385, 37386)
-        + (40961, 40962, 40963, 41495, 41985, 41986, 41987, 41988, 41989, 41990, 41991, 41992, 41993, 41994, 42034),
+        (
+            Base.DateTimeOriginal,
+            Base.DateTimeDigitized,
+            Base.SubsecTime,
+            Base.SubsecTimeOriginal,
+            Base.SubsecTimeDigitized,
+            Base.LensMake,
+            Base.LensModel,
+        ),
+        _TEXT,
+    ),
+    **dict.fromkeys((Base.ExifVersion, Base.ComponentsConfiguration, Base.FlashPixVersion), _VERSION),
+    **dict.fromkeys(
+        (
+            Base.ExposureTime,
+            Base.FNumber,
+            Base.ExposureProgram,
+            Base.ISOSpeedRatings,
+            Base.SensitivityType,
+            Base.ShutterSpeedValue,
+            Base.ApertureValue,
+            Base.BrightnessValue,
+            Base.ExposureBiasValue,
+            Base.MaxApertureValue,
+            Base.SubjectDistance,
+            Base.MeteringMode,
+            Base.LightSource,
+            Base.Flash,
+            Base.FocalLength,
+            Base.ColorSpace,
+            Base.ExifImageWidth,
+            Base.ExifImageHeight,
+            Base.SensingMethod,
+            Base.CustomRendered,
+            Base.ExposureMode,
+            Base.WhiteBalance,
+            Base.DigitalZoomRatio,
+            Base.FocalLengthIn35mmFilm,
+            Base.SceneCaptureType,
+            Base.GainControl,
+            Base.Contrast,
+            Base.Saturation,
+            Base.Sharpness,
+            Base.LensSpecification,
+        ),
         _NUMBER,
     ),
 }
