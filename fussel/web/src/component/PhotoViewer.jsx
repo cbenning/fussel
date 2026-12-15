@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import { Component } from "react";
 import { Keyboard, Pagination, HashNavigation, Navigation } from "swiper/modules";
 import { Swiper, SwiperSlide } from 'swiper/react';
 import 'swiper/css';
@@ -97,7 +97,7 @@ export default class PhotoViewer extends Component {
   }
 
   handleDownload = (photo) => {
-    if (!photo || !photo.originalSrc) return;
+    if (!photo?.originalSrc) return;
     
     // Create a temporary anchor element to trigger download
     const link = document.createElement('a');
@@ -121,7 +121,7 @@ export default class PhotoViewer extends Component {
   // beyond the container, shared between both sides. null when no image is on screen.
   panLimits = (zoomLevel) => {
     const img = this.currentImageRef;
-    const container = img && img.parentElement;
+    const container = img?.parentElement;
     if (!container) {
       return null;
     }
@@ -427,45 +427,45 @@ export default class PhotoViewer extends Component {
           }
         }}
       >
-        <button className="button is-text modal-close-button" onClick={this.props.onClose} aria-label="Close viewer" title="Close viewer">
+        <button type="button" className="button is-text modal-close-button" onClick={this.props.onClose} aria-label="Close viewer" title="Close viewer">
           <span className="icon is-small">
             <Icon name="times" />
           </span>
         </button>
         <div className="modal-info-bar">
           <span className="photo-counter">{currentIndex + 1} / {totalPhotos}</span>
-          <button className="button is-text modal-info-button" onClick={this.handleZoomIn} title="Zoom in (+)">
+          <button type="button" className="button is-text modal-info-button" onClick={this.handleZoomIn} title="Zoom in (+)">
             <span className="icon is-small">
               <Icon name="search-plus" />
             </span>
           </button>
-          <button className="button is-text modal-info-button" onClick={this.handleZoomOut} title="Zoom out (-)">
+          <button type="button" className="button is-text modal-info-button" onClick={this.handleZoomOut} title="Zoom out (-)">
             <span className="icon is-small">
               <Icon name="search-minus" />
             </span>
           </button>
           {this.state.zoomLevel > 1.0 && (
-            <button className="button is-text modal-info-button" onClick={this.handleResetZoom} title="Reset zoom (Escape)">
+            <button type="button" className="button is-text modal-info-button" onClick={this.handleResetZoom} title="Reset zoom (Escape)">
               <span className="icon is-small">
                 <Icon name="compress" />
               </span>
             </button>
           )}
-          {currentPhoto && currentPhoto.faces && currentPhoto.faces.length > 0 && (
-            <button className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`} onClick={this.toggleFaceTags} title="Toggle face tags">
+          {currentPhoto?.faces && currentPhoto.faces.length > 0 && (
+            <button type="button" className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`} onClick={this.toggleFaceTags} title="Toggle face tags">
               <span className="icon is-small">
                 <Icon name="user-friends" />
               </span>
             </button>
           )}
-          {site_data.allow_download && currentPhoto && currentPhoto.originalSrc && (
-            <button className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
+          {site_data.allow_download && currentPhoto?.originalSrc && (
+            <button type="button" className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
               <span className="icon is-small">
                 <Icon name="download" />
               </span>
             </button>
           )}
-          <button className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`} onClick={this.togglePhotoInfo} title="Toggle photo info">
+          <button type="button" className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`} onClick={this.togglePhotoInfo} title="Toggle photo info">
             <span className="icon is-small">
               <Icon name="info-circle" />
             </span>

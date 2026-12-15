@@ -5,7 +5,6 @@
  * mocks them. Only the grid is replaced, and Swiper is given a size and its
  * transitionend events, which jsdom (having no layout) never produces.
  */
-import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import App from './App';
@@ -110,7 +109,7 @@ describe('Home page when albums are disabled', () => {
     await wait();
     localStorage.clear();
     // Collection leaves its hashchange listener behind when it unmounts
-    hashListeners.splice(0).forEach((listener) => window.removeEventListener('hashchange', listener));
+    for (const listener of hashListeners.splice(0)) window.removeEventListener('hashchange', listener);
     document.body.className = '';
     vi.restoreAllMocks();
   });

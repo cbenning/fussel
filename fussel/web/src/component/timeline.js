@@ -22,7 +22,7 @@ export function groupByMonth(photos) {
     if (!photo.date) return;
 
     const date = new Date(photo.date);
-    if (isNaN(date.getTime())) return;
+    if (Number.isNaN(date.getTime())) return;
 
     const key = `${date.getFullYear()}-${date.getMonth()}`;
     if (!months.has(key)) {

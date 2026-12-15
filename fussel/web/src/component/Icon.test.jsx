@@ -1,7 +1,6 @@
 /**
  * Tests for the bundled icons and for loading no third-party assets
  */
-import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render } from '@testing-library/react';

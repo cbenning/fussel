@@ -5,7 +5,6 @@
  * jsdom has no layout, so the page geometry is set by hand: the viewport and document
  * heights, the navbar, and the top of each grid image.
  */
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import TimelineScrollbar from './TimelineScrollbar';
 
@@ -112,7 +111,9 @@ describe('TimelineScrollbar', () => {
     });
 
     it('measures a month at its first photo in the list', () => {
-      document.body.querySelectorAll('img').forEach((img) => img.remove());
+      document.body.querySelectorAll('img').forEach((img) => {
+        img.remove();
+      });
       addImages([100, 1100, 4100]);
       renderTimeline([{ date: dateIn(2024, 3) }, { date: dateIn(2024, 4) }, { date: dateIn(2024, 3) }]);
       expect(screen.getByTitle('2024 Apr (2 photos)').style.top).toBe('90px');
@@ -121,7 +122,9 @@ describe('TimelineScrollbar', () => {
 
     it('never places a label above the start of the page', () => {
       // First image is closer to the top than the header is tall
-      document.body.querySelectorAll('img').forEach((img) => img.remove());
+      document.body.querySelectorAll('img').forEach((img) => {
+        img.remove();
+      });
       addImages([40, 0, 0, 1100, 2100, 0, 3100]);
       renderTimeline(FOUR_MONTHS);
       expect(labelTops()[0]).toBe('90px');
@@ -294,7 +297,9 @@ describe('TimelineScrollbar', () => {
     it('measures again 100ms after the window is resized', () => {
       addImages(FOUR_MONTH_TOPS);
       renderTimeline(FOUR_MONTHS);
-      document.body.querySelectorAll('img').forEach((img) => img.remove());
+      document.body.querySelectorAll('img').forEach((img) => {
+        img.remove();
+      });
       addImages([100, 0, 0, 2100, 3100, 0, 4100]);
       fireEvent(window, new Event('resize'));
       fireEvent(window, new Event('resize'));

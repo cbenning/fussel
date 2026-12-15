@@ -1,4 +1,3 @@
-import React from "react";
 import "./Icon.css";
 
 // Solid icons from Font Awesome Free 5.3.1 (https://fontawesome.com), licensed CC BY 4.0.
@@ -22,7 +21,7 @@ const ICONS = {
 // Renders the same markup the Font Awesome script made from <i className="fas fa-NAME">.
 export default function Icon({ name, className, style }) {
   const [width, path] = ICONS[name];
-  const classes = `svg-inline--fa fa-${name} fa-w-${Math.ceil(width / 32)}${className ? " " + className : ""}`;
+  const classes = `svg-inline--fa fa-${name} fa-w-${Math.ceil(width / 32)}${className ? ` ${className}` : ""}`;
   return (
     <svg
       className={classes}

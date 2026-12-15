@@ -2,7 +2,6 @@
  * Robustness tests for the Collection view: history entries, timers on unmount,
  * blocked localStorage, people filter styling and zoomed-photo panning
  */
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';

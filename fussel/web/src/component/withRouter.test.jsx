@@ -1,7 +1,6 @@
 /**
  * Tests for withRouter Higher-Order Component
  */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { useParams, useNavigate } from 'react-router';
 import withRouter from './withRouter';
@@ -52,7 +51,7 @@ describe('withRouter', () => {
   });
 
   it('should pass through other props to wrapped component', () => {
-    const TestComponent = ({ params, navigate, customProp }) => {
+    const TestComponent = ({ params, customProp }) => {
       return (
         <div>
           <div data-testid="custom">{customProp}</div>

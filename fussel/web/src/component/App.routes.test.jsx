@@ -2,7 +2,6 @@
  * Routes follow the enable flags in site.json, unknown collection types show
  * Not Found, and a page that throws does not take down the app (#250).
  */
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Outlet, Link, useParams } from 'react-router';
 import App from './App';

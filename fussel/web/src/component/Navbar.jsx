@@ -57,7 +57,7 @@ export default class Navbar extends React.Component {
   render() {
     return (
       <div>
-        <nav className="navbar has-shadow" role="navigation" aria-label="main navigation">
+        <nav className="navbar has-shadow" aria-label="main navigation">
           <div className="navbar-brand">
             <div className="navbar-item">
               <img src={logo} alt="logo" width="32" height="32" />

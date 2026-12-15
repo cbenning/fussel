@@ -5,7 +5,7 @@ export function photoPeople(photo) {
   if (!photo || !Array.isArray(photo.faces)) return [];
   const people = [];
   for (const face of photo.faces) {
-    if (face && face.slug && !people.some(p => p.slug === face.slug)) {
+    if (face?.slug && !people.some(p => p.slug === face.slug)) {
       people.push({ name: face.name, slug: face.slug });
     }
   }

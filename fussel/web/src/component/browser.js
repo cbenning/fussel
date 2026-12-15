@@ -35,8 +35,12 @@ export class Scheduler {
   }
 
   cancelAll() {
-    this.timers.forEach((id) => clearTimeout(id));
-    this.frames.forEach((id) => cancelAnimationFrame(id));
+    this.timers.forEach((id) => {
+      clearTimeout(id);
+    });
+    this.frames.forEach((id) => {
+      cancelAnimationFrame(id);
+    });
     this.timers.clear();
     this.frames.clear();
   }

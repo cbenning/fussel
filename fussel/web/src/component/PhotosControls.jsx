@@ -1,4 +1,3 @@
-import React from "react";
 import { people_data } from "../gallery.js";
 import PeopleFilter from "./PeopleFilter";
 
@@ -8,10 +7,10 @@ export default function PhotosControls({ sortOrder, onSortOrderChange, selectedP
   return (
     <div className="photos-controls field is-grouped is-grouped-multiline" style={{ marginBottom: '20px' }}>
       <div className="field">
-        <label className="label" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Date order</label>
+        <label className="label" htmlFor="photos-date-order" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Date order</label>
         <div className="control">
           <div className="select is-small">
-            <select value={sortOrder} onChange={(e) => onSortOrderChange(e.target.value)}>
+            <select id="photos-date-order" value={sortOrder} onChange={(e) => onSortOrderChange(e.target.value)}>
               <option value="desc">Newest first</option>
               <option value="asc">Oldest first</option>
             </select>
@@ -20,7 +19,7 @@ export default function PhotosControls({ sortOrder, onSortOrderChange, selectedP
       </div>
       {people_data && Object.keys(people_data).length > 0 && (
         <div className="field">
-          <label className="label" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Filter by people</label>
+          <div className="label" style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>Filter by people</div>
           <div className="control">
             <PeopleFilter people={people_data} selected={selectedPeople} onToggle={onTogglePerson} />
           </div>
@@ -29,7 +28,7 @@ export default function PhotosControls({ sortOrder, onSortOrderChange, selectedP
       {selectedPeople.length > 0 && (
         <div className="field is-align-self-flex-end">
           <div className="control">
-            <button className="button is-small is-light" onClick={onClearPeople}>
+            <button type="button" className="button is-small is-light" onClick={onClearPeople}>
               Clear filter
             </button>
           </div>

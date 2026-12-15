@@ -2,7 +2,6 @@
  * Zooming out must keep the pan offset inside the image, and 1x must reset it
  * (#248). The + and - keys zoom, as the button titles say.
  */
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Collection from './Collection';
