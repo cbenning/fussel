@@ -25,7 +25,7 @@ def _write_replacing(path, data):
             os.remove(temporary)
 
 
-def _opens(data):
+def _decodes(data):
     try:
         with Image.open(io.BytesIO(data)):
             return True
@@ -42,7 +42,7 @@ def copy_without_location(src, dst):
     try:
         with open(src, "rb") as f:
             cleaned = remove_location(f.read())
-        if cleaned is not None and _opens(cleaned):
+        if cleaned is not None and _decodes(cleaned):
             _write_replacing(dst, cleaned)
             written = True
     finally:
