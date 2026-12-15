@@ -10,6 +10,7 @@ from rich import print
 from rich.markup import escape
 
 from .metadata import is_valid_face_area, iter_xmp_packets, parse_xmp_soup, region_field
+from .singleton import Singleton
 from .util import calculate_face_crop_dimensions, extract_extension, find_unique_slug, quote_url
 
 
@@ -84,20 +85,8 @@ def _area_values(area):
     return value("w"), value("h"), value("x"), value("y")
 
 
-class People:
-    _instance = None
-
-    def __init__(self):
-        raise RuntimeError("Call instance() instead")
-
-    @classmethod
-    def instance(cls):
-        if cls._instance is None:
-            cls._instance = cls.__new__(cls)
-            cls._instance.__init()
-        return cls._instance
-
-    def __init(self):
+class People(Singleton):
+    def _setup(self):
         self.people: dict = {}
         self.people_lock = RLock()
         self.slugs = set()
