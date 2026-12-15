@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from PIL import Image
 
-from fussel.generator.generate import Album, Albums, Config
+from fussel.generator.albums import Album, Albums
+from fussel.generator.config import Config
 from fussel.generator.photo import Photo
 
 
@@ -78,16 +79,16 @@ class TestAlbumsMethods:
         assert albums[1] in [album1, album2]
         assert albums[0] != albums[1]
 
-    @patch("fussel.generator.generate.find_unique_slug")
-    @patch("fussel.generator.generate.is_supported_album")
-    @patch("fussel.generator.generate.is_supported_photo")
-    @patch("fussel.generator.generate.os.listdir")
-    @patch("fussel.generator.generate.os.path.join")
-    @patch("fussel.generator.generate.os.path.basename")
-    @patch("fussel.generator.generate.os.makedirs")
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Pool")
-    @patch("fussel.generator.generate.People")
+    @patch("fussel.generator.albums.find_unique_slug")
+    @patch("fussel.generator.albums.is_supported_album")
+    @patch("fussel.generator.albums.is_supported_photo")
+    @patch("fussel.generator.albums.os.listdir")
+    @patch("fussel.generator.albums.os.path.join")
+    @patch("fussel.generator.albums.os.path.basename")
+    @patch("fussel.generator.albums.os.makedirs")
+    @patch("fussel.generator.albums.Config")
+    @patch("fussel.generator.albums.Pool")
+    @patch("fussel.generator.albums.People")
     def test_process_path(
         self,
         mock_people,
@@ -135,17 +136,17 @@ class TestAlbumsMethods:
         # Verify albums were processed
         assert mock_listdir.called
 
-    @patch("fussel.generator.generate.find_unique_slug")
-    @patch("fussel.generator.generate.is_supported_album")
-    @patch("fussel.generator.generate.is_supported_photo")
-    @patch("fussel.generator.generate.os.listdir")
-    @patch("fussel.generator.generate.os.path.join")
-    @patch("fussel.generator.generate.os.path.basename")
-    @patch("fussel.generator.generate.os.makedirs")
-    @patch("fussel.generator.generate.Config")
-    @patch("fussel.generator.generate.Pool")
-    @patch("fussel.generator.generate.People")
-    @patch("fussel.generator.generate.pick_album_thumbnail")
+    @patch("fussel.generator.albums.find_unique_slug")
+    @patch("fussel.generator.albums.is_supported_album")
+    @patch("fussel.generator.albums.is_supported_photo")
+    @patch("fussel.generator.albums.os.listdir")
+    @patch("fussel.generator.albums.os.path.join")
+    @patch("fussel.generator.albums.os.path.basename")
+    @patch("fussel.generator.albums.os.makedirs")
+    @patch("fussel.generator.albums.Config")
+    @patch("fussel.generator.albums.Pool")
+    @patch("fussel.generator.albums.People")
+    @patch("fussel.generator.albums.pick_album_thumbnail")
     def test_process_album_path_with_photos(
         self,
         mock_pick_thumb,
@@ -221,11 +222,11 @@ class TestSymlinkLoops:
         yaml_config = self._config()
         albums = Albums.instance()
         # Photos are not processed here, only the folder walk and which albums it produces
-        with patch("fussel.generator.generate.Pool") as pool:
+        with patch("fussel.generator.albums.Pool") as pool:
             pool.return_value.__enter__.return_value.map.side_effect = lambda _f, jobs: [
                 (job[1], Mock(src="s", date=None), []) for job in jobs
             ]
-            with patch("fussel.generator.generate.pick_album_thumbnail", return_value="s"):
+            with patch("fussel.generator.albums.pick_album_thumbnail", return_value="s"):
                 albums.process_path(str(root), str(tmp_path / "out"), "/external", yaml_config)
         return albums
 
@@ -316,7 +317,7 @@ class TestProcessPathOrder:
         seen = []
 
         with (
-            patch("fussel.generator.generate.os.listdir", return_value=listing),
+            patch("fussel.generator.albums.os.listdir", return_value=listing),
             patch.object(albums, "process_album_path", side_effect=lambda _dir, name, *a: seen.append(name)),
         ):
             albums.process_path(str(tmp_path), "/output", "/external", Mock())

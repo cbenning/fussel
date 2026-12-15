@@ -182,7 +182,8 @@ class TestWatermarkValidation:
 
     @pytest.mark.parametrize("content", ["svg", "empty", "truncated png"])
     def test_generate_exits_early_when_watermark_image_cannot_be_read(self, tmp_path, capsys, monkeypatch, content):
-        from fussel.generator.generate import Albums, Photos, Site
+        from fussel.generator.albums import Albums
+        from fussel.generator.generate import Photos, Site
         from fussel.generator.people import People
 
         for cls in (Config, Albums, People, Photos, Site):

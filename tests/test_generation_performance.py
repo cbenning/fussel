@@ -9,9 +9,9 @@ import zlib
 import pytest
 from PIL import Image
 
-from fussel.generator import generate
+from fussel.generator import albums as albums_module
+from fussel.generator.albums import Albums
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums
 from fussel.generator.people import People
 from fussel.generator.photo import Photo, PhotoProcessingFailure
 from tests.helpers import write_config
@@ -38,7 +38,7 @@ def test_one_pool_processes_every_album(tmp_path, mocker):
     out = tmp_path / "out"
     out.mkdir()
     yaml_config = init_config(tmp_path, root, out)
-    pool = mocker.patch.object(generate, "Pool", wraps=generate.Pool)
+    pool = mocker.patch.object(albums_module, "Pool", wraps=albums_module.Pool)
 
     Albums.instance().process_path(str(root), str(out), "/ext", yaml_config)
 
@@ -62,7 +62,7 @@ def test_input_photo_is_opened_twice(tmp_path, mocker):
     photo = tmp_path / "img.jpg"
     Image.new("RGB", (60, 48), "red").save(photo)
     init_config(tmp_path, tmp_path, out)
-    opened = mocker.spy(generate.Image, "open")
+    opened = mocker.spy(Image, "open")
 
     Photo.process_photo("/ext", str(photo), "img.jpg", "img", str(out), [])
 

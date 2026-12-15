@@ -5,7 +5,8 @@ Helpers shared by the tests that run the generator on a real config.yml.
 import yaml
 
 from fussel.fussel import YamlConfig
-from fussel.generator.generate import Albums, Config, Photos, Site, SiteGenerator
+from fussel.generator.albums import Albums
+from fussel.generator.generate import Config, Photos, Site, SiteGenerator
 from fussel.generator.people import People
 
 SINGLETONS = (Config, Albums, People, Site, Photos)

@@ -8,8 +8,8 @@ because the photos are processed in worker processes that need a picklable confi
 import pytest
 from PIL import Image
 
+from fussel.generator.albums import Albums
 from fussel.generator.config import Config
-from fussel.generator.generate import Albums
 from tests.helpers import write_config
 
 

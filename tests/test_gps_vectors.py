@@ -418,7 +418,7 @@ def test_upgraded_gallery_references_only_files_that_exist(tmp_path, old_gallery
 
 
 def test_original_of_a_photo_that_fails_after_the_copy_is_removed(tmp_path, mocker):
-    from fussel.generator import generate
+    from fussel.generator import albums
     from fussel.generator import photo as photo_module
 
     init_config()
@@ -426,7 +426,7 @@ def test_original_of_a_photo_that_fails_after_the_copy_is_removed(tmp_path, mock
     source.parent.mkdir(parents=True)
     picture().save(source, exif=gps_exif())
     mocker.patch.object(photo_module, "calculate_new_size", side_effect=OSError("disk full"))
-    mocker.patch.object(generate, "Pool", InlinePool)
+    mocker.patch.object(albums, "Pool", InlinePool)
 
     out = run(tmp_path)
 
