@@ -110,8 +110,8 @@ class TimelineScrollbar extends Component {
   }
 
   calculateDatePositions = () => {
-    const { photos, sortOrder, headerHeight } = this.props;
-    
+    const { photos } = this.props;
+
     if (!photos || photos.length === 0) {
       this.setState({ datePositions: [], visibleLabels: [] });
       return;
@@ -119,41 +119,28 @@ class TimelineScrollbar extends Component {
 
     // Group photos by year-month
     const dateGroups = new Map();
-    const photosWithoutDate = [];
-    
+
     photos.forEach((photo, index) => {
-      if (!photo.date) {
-        photosWithoutDate.push({ photo, index });
-        return;
+      if (!photo.date) return;
+
+      const date = new Date(photo.date);
+      if (isNaN(date.getTime())) return;
+
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      const key = `${year}-${month}`;
+
+      if (!dateGroups.has(key)) {
+        dateGroups.set(key, {
+          key,
+          label: this.formatDate(date),
+          year,
+          month,
+          photos: [],
+          firstIndex: index
+        });
       }
-
-      try {
-        const date = new Date(photo.date);
-        if (isNaN(date.getTime())) {
-          photosWithoutDate.push({ photo, index });
-          return;
-        }
-
-        const year = date.getFullYear();
-        const month = date.getMonth();
-        const key = `${year}-${month}`;
-        const label = this.formatDate(date);
-
-        if (!dateGroups.has(key)) {
-          dateGroups.set(key, {
-            key,
-            label,
-            year,
-            month,
-            photos: [],
-            firstIndex: index
-          });
-        }
-        dateGroups.get(key).photos.push({ photo, index });
-      } catch (e) {
-        console.warn('TimelineScrollbar: Error processing photo date', e, photo);
-        photosWithoutDate.push({ photo, index });
-      }
+      dateGroups.get(key).photos.push({ photo, index });
     });
 
     if (dateGroups.size === 0) {
@@ -237,42 +224,22 @@ class TimelineScrollbar extends Component {
     }
 
     // Always include first and last
-    const selected = [datePositions[0]];
+    const first = datePositions[0];
     const last = datePositions[datePositions.length - 1];
 
-    // Calculate interval
     const remaining = maxLabels - 2;
     if (remaining <= 0) {
-      return [datePositions[0], last];
+      return [first, last];
     }
 
-    const interval = Math.floor((datePositions.length - 2) / remaining);
-    
-    // Select evenly spaced labels, prioritizing those with more photos
+    // Fill the rest with the months that have the most photos, back in page order
     const middlePositions = datePositions.slice(1, -1);
-    
-    // Sort by photo count (descending) to prioritize dates with more photos
-    const sortedByCount = [...middlePositions].sort((a, b) => b.photoCount - a.photoCount);
-    
-    // Take top ones, then sort by position
-    const topByCount = sortedByCount.slice(0, remaining).sort((a, b) => a.position - b.position);
-    
-    // If we still have room, fill gaps with evenly spaced positions
-    if (topByCount.length < remaining) {
-      for (let i = 1; i < datePositions.length - 1; i += interval) {
-        if (topByCount.length >= remaining) break;
-        const pos = datePositions[i];
-        if (!topByCount.find(p => p.key === pos.key)) {
-          topByCount.push(pos);
-        }
-      }
-      topByCount.sort((a, b) => a.position - b.position);
-    }
+    const topByCount = [...middlePositions]
+      .sort((a, b) => b.photoCount - a.photoCount)
+      .slice(0, remaining)
+      .sort((a, b) => a.position - b.position);
 
-    selected.push(...topByCount);
-    selected.push(last);
-
-    return selected;
+    return [first, ...topByCount, last];
   }
 
   formatDate = (date) => {
@@ -286,20 +253,16 @@ class TimelineScrollbar extends Component {
   handleLabelClick = (datePosition) => {
     // Simply scroll to the position where this date's photos are
     // The label is already positioned where the scroll indicator will be for this scroll position
-    const scrollTo = Math.max(0, datePosition.position);
     window.scrollTo({
-      top: scrollTo,
+      top: datePosition.position,
       behavior: 'smooth'
     });
   }
 
   render() {
-    const { scrollTop, scrollHeight, clientHeight, navbarHeight, visibleLabels, datePositions } = this.state;
+    const { scrollTop, scrollHeight, clientHeight, navbarHeight, visibleLabels } = this.state;
     const { photos } = this.props;
-    
-    // Use cached header height to ensure consistency
-    const headerHeight = this.cachedHeaderHeight !== null ? this.cachedHeaderHeight : (this.props.headerHeight || 0);
-    
+
     // Calculate available height (viewport minus navbar)
     const availableHeight = clientHeight - navbarHeight;
     const timelineTop = navbarHeight;
@@ -361,7 +324,7 @@ class TimelineScrollbar extends Component {
       
       // First, calculate the scrollTop needed to show this date
       // The photo position is relative to document top, but we need scrollTop
-      const scrollTopForDate = Math.max(0, label.position);
+      const scrollTopForDate = label.position;
       
       // Calculate the scroll ratio for this position
       const scrollRatioForDate = scrollableHeight > 0 ? scrollTopForDate / scrollableHeight : 0;
