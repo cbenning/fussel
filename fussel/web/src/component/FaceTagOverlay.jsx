@@ -1,5 +1,5 @@
-import { Component } from "react";
-import { Scheduler } from "./browser";
+import { Component } from 'react';
+import { Scheduler } from './browser';
 
 // Draws a labelled rectangle over each tagged face of the photo in the viewer
 export default class FaceTagOverlay extends Component {
@@ -20,7 +20,7 @@ export default class FaceTagOverlay extends Component {
         this.calculateDimensions();
       });
     });
-    
+
     this.resizeHandler = () => {
       this.calculateDimensions();
     };
@@ -29,10 +29,12 @@ export default class FaceTagOverlay extends Component {
 
   componentDidUpdate(prevProps) {
     // Recalculate when image, container refs, or original dimensions change
-    if (prevProps.imageRef !== this.props.imageRef || 
-        prevProps.containerRef !== this.props.containerRef ||
-        prevProps.originalWidth !== this.props.originalWidth ||
-        prevProps.originalHeight !== this.props.originalHeight) {
+    if (
+      prevProps.imageRef !== this.props.imageRef ||
+      prevProps.containerRef !== this.props.containerRef ||
+      prevProps.originalWidth !== this.props.originalWidth ||
+      prevProps.originalHeight !== this.props.originalHeight
+    ) {
       // Use double requestAnimationFrame to ensure layout is complete
       this.scheduler.frame(() => {
         this.scheduler.frame(() => {
@@ -51,9 +53,16 @@ export default class FaceTagOverlay extends Component {
 
   calculateDimensions = () => {
     const { imageRef, containerRef, originalWidth, originalHeight } = this.props;
-    
+
     // Validate all required props and refs
-    if (!imageRef || !containerRef || !originalWidth || originalWidth === 0 || !originalHeight || originalHeight === 0) {
+    if (
+      !imageRef ||
+      !containerRef ||
+      !originalWidth ||
+      originalWidth === 0 ||
+      !originalHeight ||
+      originalHeight === 0
+    ) {
       return;
     }
 
@@ -66,21 +75,25 @@ export default class FaceTagOverlay extends Component {
     // This accounts for CSS transforms (max-width/max-height) and translate(-50%, -50%)
     const imgRect = imageRef.getBoundingClientRect();
     const containerRect = containerRef.getBoundingClientRect();
-    
+
     // Ensure we have valid dimensions (image must be rendered)
-    if (imgRect.width === 0 || imgRect.height === 0 || 
-        containerRect.width === 0 || containerRect.height === 0) {
+    if (imgRect.width === 0 || imgRect.height === 0 || containerRect.width === 0 || containerRect.height === 0) {
       return;
     }
-    
+
     const displayedWidth = imgRect.width;
     const displayedHeight = imgRect.height;
-    
+
     // Validate that displayed dimensions are reasonable (prevent division by zero or invalid scales)
-    if (!Number.isFinite(displayedWidth) || !Number.isFinite(displayedHeight) || displayedWidth <= 0 || displayedHeight <= 0) {
+    if (
+      !Number.isFinite(displayedWidth) ||
+      !Number.isFinite(displayedHeight) ||
+      displayedWidth <= 0 ||
+      displayedHeight <= 0
+    ) {
       return;
     }
-    
+
     // Calculate scale: face coords are normalized (0-1) relative to ORIGINAL dimensions
     // Two scales apply:
     // 1. Original -> Generated size (e.g., 4000 -> 1600): This is the file size on disk
@@ -89,30 +102,27 @@ export default class FaceTagOverlay extends Component {
     // The intermediate generated size doesn't matter because coords are normalized to original
     // Using displayedWidth/originalWidth as uniform scale assumes aspect ratio is preserved (which it is via max-width/max-height)
     const scale = displayedWidth / originalWidth;
-    
+
     // Calculate position of image relative to container
     // Use getBoundingClientRect() directly - it already accounts for transforms, padding, borders, etc.
     // This gives us the actual rendered position of the image's bounding box
     // The image's top-left corner relative to the container is simply:
     const offsetX = imgRect.left - containerRect.left;
     const offsetY = imgRect.top - containerRect.top;
-    
+
     // Validate scale is finite and reasonable
     if (!Number.isFinite(scale) || scale <= 0) {
       return;
     }
-    
+
     // Only update state if values have changed to avoid unnecessary re-renders
-    this.setState(prevState => {
-      if (prevState && 
-          prevState.offsetX === offsetX && 
-          prevState.offsetY === offsetY && 
-          prevState.scale === scale) {
+    this.setState((prevState) => {
+      if (prevState && prevState.offsetX === offsetX && prevState.offsetY === offsetY && prevState.scale === scale) {
         return null; // No change needed
       }
       return { offsetX, offsetY, scale };
     });
-  }
+  };
 
   render() {
     const { faces, imageRef, containerRef, originalWidth, originalHeight, navigate, onLeaveViewer } = this.props;
@@ -131,11 +141,11 @@ export default class FaceTagOverlay extends Component {
           const faceCenterY = face.geometry.y * originalHeight * scale;
           const faceW = face.geometry.w * originalWidth * scale;
           const faceH = face.geometry.h * originalHeight * scale;
-          
+
           // Calculate top-left corner: center - (width/2, height/2)
-          const faceX = faceCenterX - (faceW / 2);
-          const faceY = faceCenterY - (faceH / 2);
-          
+          const faceX = faceCenterX - faceW / 2;
+          const faceY = faceCenterY - faceH / 2;
+
           // Add the image's position within the container to get final position
           const x = faceX + offsetX;
           const y = faceY + offsetY;
@@ -149,11 +159,11 @@ export default class FaceTagOverlay extends Component {
                 left: `${x}px`,
                 top: `${y}px`,
                 width: `${faceW}px`,
-                height: `${faceH}px`,
+                height: `${faceH}px`
               }}
             >
-              <a 
-                className="face-tag-label" 
+              <a
+                className="face-tag-label"
                 href={`#/collections/people/${face.slug}`}
                 onClick={(e) => {
                   e.stopPropagation();

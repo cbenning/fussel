@@ -19,8 +19,19 @@ describe('Icon', () => {
   });
 
   it('has every icon the app uses', () => {
-    const names = ['book', 'images', 'user-friends', 'chevron-up', 'chevron-down', 'times',
-      'search-plus', 'search-minus', 'compress', 'download', 'info-circle'];
+    const names = [
+      'book',
+      'images',
+      'user-friends',
+      'chevron-up',
+      'chevron-down',
+      'times',
+      'search-plus',
+      'search-minus',
+      'compress',
+      'download',
+      'info-circle'
+    ];
     for (const name of names) {
       const { container } = render(<Icon name={name} />);
       expect(container.querySelector(`svg.fa-${name} path`)).not.toBeNull();

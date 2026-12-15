@@ -1,11 +1,10 @@
-import React from "react";
-import { Outlet, NavLink } from "react-router";
-import "./Navbar.css";
-import Icon from "./Icon";
+import React from 'react';
+import { Outlet, NavLink } from 'react-router';
+import './Navbar.css';
+import Icon from './Icon';
 import logo from '../images/animal-track-transparent-2.png';
 
 export default class Navbar extends React.Component {
-
   generateAlbumsButton = () => {
     if (this.props.hasAlbums) {
       return (
@@ -13,14 +12,12 @@ export default class Navbar extends React.Component {
           <span className="icon">
             <Icon name="book" />
           </span>
-          <span className="navbar-text">
-            Albums
-          </span>
+          <span className="navbar-text">Albums</span>
         </NavLink>
-      )
+      );
     }
-    return ''
-  }
+    return '';
+  };
 
   generatePhotosButton = () => {
     if (this.props.hasPhotos) {
@@ -29,14 +26,12 @@ export default class Navbar extends React.Component {
           <span className="icon">
             <Icon name="images" />
           </span>
-          <span className="navbar-text">
-            Photos
-          </span>
+          <span className="navbar-text">Photos</span>
         </NavLink>
-      )
+      );
     }
-    return ''
-  }
+    return '';
+  };
 
   generatePeopleButton = () => {
     if (this.props.hasPeople) {
@@ -45,14 +40,12 @@ export default class Navbar extends React.Component {
           <span className="icon">
             <Icon name="user-friends" />
           </span>
-          <span className="navbar-text">
-            People
-          </span>
+          <span className="navbar-text">People</span>
         </NavLink>
-      )
+      );
     }
-    return ''
-  }
+    return '';
+  };
 
   render() {
     return (
@@ -70,8 +63,7 @@ export default class Navbar extends React.Component {
               {this.generatePeopleButton()}
             </div>
           </div>
-          <div className="navbar-end">
-          </div>
+          <div className="navbar-end"></div>
         </nav>
         <Outlet />
       </div>

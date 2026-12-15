@@ -2,7 +2,15 @@ import React, { Component } from 'react';
 import './Collection.css';
 import { Scheduler } from './browser';
 import {
-  TRACK_MARGIN, evenLabelTop, groupByMonth, labelTop, maxLabelsFor, pagePosition, selectLabels, thumbGeometry, trackHeight
+  TRACK_MARGIN,
+  evenLabelTop,
+  groupByMonth,
+  labelTop,
+  maxLabelsFor,
+  pagePosition,
+  selectLabels,
+  thumbGeometry,
+  trackHeight
 } from './timeline';
 
 const FIRST_MEASURE_DELAY = 500; // ms; lets the grid render its images first
@@ -68,18 +76,18 @@ class TimelineScrollbar extends Component {
   refresh = () => {
     this.measureMonths();
     this.updateScrollPosition();
-  }
+  };
 
   handleResize = () => {
     this.scheduler.cancelTimeout(this.resizeTimeout);
     this.resizeTimeout = this.scheduler.timeout(this.refresh, REMEASURE_DELAY);
-  }
+  };
 
   // Scrolling only moves the thumb: where the months are on the page does not change
   handleScroll = () => {
     this.scheduler.cancelFrame(this.scrollFrame);
     this.scrollFrame = this.scheduler.frame(this.updateScrollPosition);
-  }
+  };
 
   updateScrollPosition = () => {
     const navbar = document.querySelector('.navbar');
@@ -90,7 +98,7 @@ class TimelineScrollbar extends Component {
       clientHeight: window.innerHeight,
       navbarHeight: navbar ? navbar.getBoundingClientRect().height : 0
     });
-  }
+  };
 
   measureMonths = () => {
     const months = groupByMonth(this.props.photos || []);
@@ -101,7 +109,7 @@ class TimelineScrollbar extends Component {
     }
 
     this.measureAfterLayout(months, 0);
-  }
+  };
 
   // Wait two animation frames so the layout is complete, then measure.
   // The grid may not have its images yet, so try again a few times.
@@ -122,7 +130,7 @@ class TimelineScrollbar extends Component {
         this.setState({ labels: this.labelsFor(months, images) });
       });
     });
-  }
+  };
 
   // The months whose first photo is in the grid, each with its position on the page, thinned to fit
   labelsFor(months, images) {
@@ -148,7 +156,7 @@ class TimelineScrollbar extends Component {
 
   handleLabelClick = (month) => {
     window.scrollTo({ top: month.position, behavior: 'smooth' });
-  }
+  };
 
   render() {
     const { scrollTop, scrollHeight, clientHeight, navbarHeight, labels } = this.state;
@@ -170,11 +178,7 @@ class TimelineScrollbar extends Component {
       : { height: `${track}px` };
 
     return (
-      <div
-        ref={this.timelineRef}
-        className="timeline-scrollbar"
-        style={{ top: `${navbarHeight}px`, bottom: '0' }}
-      >
+      <div ref={this.timelineRef} className="timeline-scrollbar" style={{ top: `${navbarHeight}px`, bottom: '0' }}>
         <div className="timeline-track" style={trackStyle}>
           {thumb && <div className="timeline-thumb" style={{ top: `${thumb.top}px`, height: `${thumb.height}px` }} />}
           {labels.map((month, index) => (

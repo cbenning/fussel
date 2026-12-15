@@ -20,7 +20,7 @@ vi.mock('../gallery.js', () => {
     width: 100,
     height: 100,
     date,
-    faces,
+    faces
   });
   const older = photo('older', '2024-01-01T00:00:00', [alice, bob]);
   const newer = photo('newer', '2024-06-01T00:00:00');
@@ -31,14 +31,14 @@ vi.mock('../gallery.js', () => {
   return {
     albums_data: {
       album: { name: 'Album', slug: 'album', photos: all },
-      second: { name: 'Second', slug: 'second', photos: [other] },
+      second: { name: 'Second', slug: 'second', photos: [other] }
     },
     people_data: {
       alice: { name: 'Alice', slug: 'alice', photos: [older, newer] },
-      bob: { name: 'Bob', slug: 'bob', photos: [older] },
+      bob: { name: 'Bob', slug: 'bob', photos: [older] }
     },
     photos_data: all,
-    site_data: {},
+    site_data: {}
   };
 });
 
@@ -47,12 +47,12 @@ vi.mock('./TimelineScrollbar', () => ({
   default: ({ photos }) => {
     timelinePhotos.push(photos);
     return null;
-  },
+  }
 }));
 
 vi.mock('swiper/react', () => ({
   Swiper: ({ children }) => <div data-testid="swiper">{children}</div>,
-  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>,
+  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>
 }));
 
 vi.mock('swiper/modules', () => ({ Keyboard: {}, Pagination: {}, HashNavigation: {}, Navigation: {} }));
@@ -60,9 +60,11 @@ vi.mock('swiper/modules', () => ({ Keyboard: {}, Pagination: {}, HashNavigation:
 vi.mock('react-photo-album', () => ({
   MasonryPhotoAlbum: ({ photos }) => (
     <div data-testid="photo-album">
-      {photos.map((photo) => <img key={photo.key} src={photo.src} alt={photo.alt} />)}
+      {photos.map((photo) => (
+        <img key={photo.key} src={photo.src} alt={photo.alt} />
+      ))}
     </div>
-  ),
+  )
 }));
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
@@ -74,7 +76,7 @@ vi.mock('react-modal', () => {
 });
 
 vi.mock('./withRouter', () => ({
-  default: (Component) => (props) => <Component {...props} navigate={() => {}} />,
+  default: (Component) => (props) => <Component {...props} navigate={() => {}} />
 }));
 
 const renderCollection = (params) =>

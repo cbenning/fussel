@@ -15,14 +15,14 @@ vi.mock('./Navbar', () => ({
       <Link to="/collections/albums">Albums</Link>
       <Outlet />
     </div>
-  ),
+  )
 }));
 
 vi.mock('./Collections', () => ({
   default: function Collections(props) {
     const params = useParams();
     return <div data-testid="page">collections:{params.collectionType ?? props.collectionType}</div>;
-  },
+  }
 }));
 
 vi.mock('./Collection', () => ({
@@ -30,16 +30,16 @@ vi.mock('./Collection', () => ({
     const params = useParams();
     if (params.collection === 'broken') throw new Error('boom');
     return <div data-testid="page">collection:{params.collectionType ?? 'photos'}</div>;
-  },
+  }
 }));
 
 vi.mock('./NotFound', () => ({
-  default: () => <div data-testid="page">not-found</div>,
+  default: () => <div data-testid="page">not-found</div>
 }));
 
 vi.mock('react-helmet-async', () => ({
   HelmetProvider: ({ children }) => <>{children}</>,
-  Helmet: () => null,
+  Helmet: () => null
 }));
 
 const setFlags = (albums, photos, people) => {

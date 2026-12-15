@@ -24,7 +24,7 @@ vi.mock('../gallery.js', () => {
     srcSet: { '(500, 500)w': `/${albumSlug}/${slug}-500.jpg` },
     width: 100,
     height: 100,
-    faces: [],
+    faces: []
   });
   return {
     site_data: { site_name: 'Test', albums_enabled: true, people_enabled: true, photos_enabled: true },
@@ -33,10 +33,10 @@ vi.mock('../gallery.js', () => {
       both: {
         name: 'Both',
         slug: 'both',
-        photos: [photo('a', 'img-0000'), photo('a', 'img-0001'), photo('b', 'img-0001'), photo('b', 'img-0002')],
-      },
+        photos: [photo('a', 'img-0000'), photo('a', 'img-0001'), photo('b', 'img-0001'), photo('b', 'img-0002')]
+      }
     },
-    photos_data: [],
+    photos_data: []
   };
 });
 
@@ -49,7 +49,7 @@ vi.mock('react-photo-album', () => ({
         </button>
       ))}
     </div>
-  ),
+  )
 }));
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
@@ -112,7 +112,7 @@ describe('Viewer in a people view with two photos of the same slug', () => {
   it.each([
     [1, '/a/img-0001.jpg', '2 / 4'],
     [2, '/b/img-0001.jpg', '3 / 4'],
-    [3, '/b/img-0002.jpg', '4 / 4'],
+    [3, '/b/img-0002.jpg', '4 / 4']
   ])('opens the clicked grid photo (index %i)', async (index, src, position) => {
     await openPeopleView();
 

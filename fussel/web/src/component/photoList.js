@@ -5,7 +5,7 @@ export function photoPeople(photo) {
   if (!photo || !Array.isArray(photo.faces)) return [];
   const people = [];
   for (const face of photo.faces) {
-    if (face?.slug && !people.some(p => p.slug === face.slug)) {
+    if (face?.slug && !people.some((p) => p.slug === face.slug)) {
       people.push({ name: face.name, slug: face.slug });
     }
   }
@@ -15,16 +15,16 @@ export function photoPeople(photo) {
 const faceSlugs = (photo) => {
   if (!photo || !Array.isArray(photo.faces)) return [];
   return photo.faces
-    .map(face => (face && typeof face === 'object' ? face.slug : null))
-    .filter(slug => slug !== null && slug !== undefined && slug !== '');
+    .map((face) => (face && typeof face === 'object' ? face.slug : null))
+    .filter((slug) => slug !== null && slug !== undefined && slug !== '');
 };
 
 // The photos that show all of the selected people (not just any of them)
 export function filterByPeople(photos, selectedPeople) {
   if (selectedPeople.length === 0) return photos;
-  return photos.filter(photo => {
+  return photos.filter((photo) => {
     const slugs = faceSlugs(photo);
-    return selectedPeople.every(slug => slugs.includes(slug));
+    return selectedPeople.every((slug) => slugs.includes(slug));
   });
 }
 
@@ -34,9 +34,9 @@ export function filterByPeople(photos, selectedPeople) {
 export function sortByDate(photos, sortOrder) {
   const direction = sortOrder === 'asc' ? 1 : -1;
   return photos
-    .map(photo => ({ photo, time: photo.date ? new Date(photo.date).getTime() : 0 }))
-    .sort((a, b) => (a.time > b.time ? direction : (a.time < b.time ? -direction : 0)))
-    .map(entry => entry.photo);
+    .map((photo) => ({ photo, time: photo.date ? new Date(photo.date).getTime() : 0 }))
+    .sort((a, b) => (a.time > b.time ? direction : a.time < b.time ? -direction : 0))
+    .map((entry) => entry.photo);
 }
 
 // The index of the photo with this slug. A slug alone can match photos from several
@@ -48,8 +48,8 @@ export function findPhotoIndex(photos, slug, albumSlug, currentIndex) {
     return currentIndex;
   }
   if (albumSlug) {
-    const exact = photos.findIndex(p => p.slug === slug && p.albumSlug === albumSlug);
+    const exact = photos.findIndex((p) => p.slug === slug && p.albumSlug === albumSlug);
     if (exact !== -1) return exact;
   }
-  return photos.findIndex(p => p.slug === slug);
+  return photos.findIndex((p) => p.slug === slug);
 }

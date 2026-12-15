@@ -1,5 +1,13 @@
 import {
-  evenLabelTop, formatMonth, groupByMonth, labelTop, maxLabelsFor, pagePosition, selectLabels, thumbGeometry, trackHeight
+  evenLabelTop,
+  formatMonth,
+  groupByMonth,
+  labelTop,
+  maxLabelsFor,
+  pagePosition,
+  selectLabels,
+  thumbGeometry,
+  trackHeight
 } from './timeline';
 
 describe('formatMonth', () => {
@@ -14,7 +22,10 @@ describe('groupByMonth', () => {
 
   it('groups photos by calendar month, in the order the months first appear', () => {
     const months = groupByMonth([
-      photo('2024-05-10T10:00:00'), photo('2024-04-02T10:00:00'), photo('2024-05-01T10:00:00'), photo('2023-05-01T10:00:00')
+      photo('2024-05-10T10:00:00'),
+      photo('2024-04-02T10:00:00'),
+      photo('2024-05-01T10:00:00'),
+      photo('2023-05-01T10:00:00')
     ]);
     expect(months).toEqual([
       { key: '2024-4', label: '2024 May', firstIndex: 0, photoCount: 2 },
@@ -24,12 +35,22 @@ describe('groupByMonth', () => {
   });
 
   it('records the first photo of a month as it appears in the list', () => {
-    const months = groupByMonth([photo('2024-04-02T10:00:00'), photo('2024-05-02T10:00:00'), photo('2024-04-30T10:00:00')]);
+    const months = groupByMonth([
+      photo('2024-04-02T10:00:00'),
+      photo('2024-05-02T10:00:00'),
+      photo('2024-04-30T10:00:00')
+    ]);
     expect(months.find((month) => month.key === '2024-3').firstIndex).toBe(0);
   });
 
   it('skips photos with no date or a date that does not parse', () => {
-    const months = groupByMonth([photo(null), photo(undefined), photo(''), photo('not a date'), photo('2024-05-10T10:00:00')]);
+    const months = groupByMonth([
+      photo(null),
+      photo(undefined),
+      photo(''),
+      photo('not a date'),
+      photo('2024-05-10T10:00:00')
+    ]);
     expect(months).toEqual([{ key: '2024-4', label: '2024 May', firstIndex: 4, photoCount: 1 }]);
   });
 

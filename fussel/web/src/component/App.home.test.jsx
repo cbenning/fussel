@@ -26,13 +26,13 @@ vi.mock('../gallery.js', () => {
     width: 100,
     height: 100,
     date,
-    faces: [],
+    faces: []
   });
   return {
     site_data: { site_name: 'Test', albums_enabled: false, people_enabled: false, photos_enabled: true },
     albums_data: {},
     people_data: {},
-    photos_data: [photo('one', '2024-01-02T00:00:00'), photo('two', '2024-01-01T00:00:00')],
+    photos_data: [photo('one', '2024-01-02T00:00:00'), photo('two', '2024-01-01T00:00:00')]
   };
 });
 
@@ -45,7 +45,7 @@ vi.mock('react-photo-album', () => ({
         </button>
       ))}
     </div>
-  ),
+  )
 }));
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
@@ -118,7 +118,7 @@ describe('Home page when albums are disabled', () => {
     ['', 0],
     ['', 1],
     ['#/', 0],
-    ['#/', 1],
+    ['#/', 1]
   ])('closes the viewer on Back (home opened with fragment "%s", photo %i)', async (hash, index) => {
     window.history.pushState(null, '', `${window.location.pathname}${hash}`);
     render(

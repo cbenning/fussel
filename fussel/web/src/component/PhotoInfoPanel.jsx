@@ -1,6 +1,6 @@
-import { albums_data, site_data } from "../gallery.js";
-import Icon from "./Icon";
-import { photoPeople } from "./photoList";
+import { albums_data, site_data } from '../gallery.js';
+import Icon from './Icon';
+import { photoPeople } from './photoList';
 
 // Fields of each exif group in display order: [key in the photo's exif data, label]
 const SHOT_FIELDS = [
@@ -12,10 +12,17 @@ const SHOT_FIELDS = [
   ['exposure_compensation', 'EV comp'],
   ['metering_mode', 'Metering'],
   ['white_balance', 'White bal'],
-  ['flash', 'Flash'],
+  ['flash', 'Flash']
 ];
-const RIGHTS_FIELDS = [['artist', 'Artist'], ['copyright', 'Copyright']];
-const GPS_FIELDS = [['latitude', 'Latitude'], ['longitude', 'Longitude'], ['altitude', 'Altitude']];
+const RIGHTS_FIELDS = [
+  ['artist', 'Artist'],
+  ['copyright', 'Copyright']
+];
+const GPS_FIELDS = [
+  ['latitude', 'Latitude'],
+  ['longitude', 'Longitude'],
+  ['altitude', 'Altitude']
+];
 
 const hasEntries = (group) => Boolean(group) && Object.keys(group).length > 0;
 
@@ -51,7 +58,11 @@ function Section({ title, children }) {
 function ExifSection({ title, group, fields }) {
   return (
     <Section title={title}>
-      {fields.map(([key, label]) => <InfoRow key={key} label={label}>{group[key]}</InfoRow>)}
+      {fields.map(([key, label]) => (
+        <InfoRow key={key} label={label}>
+          {group[key]}
+        </InfoRow>
+      ))}
     </Section>
   );
 }
@@ -92,11 +103,17 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
       <div className="photo-info-content">
         <Section title="General">
           <InfoRow label="File">{photo.name}</InfoRow>
-          {photo.width && photo.height && <InfoRow label="Dimensions">{photo.width} × {photo.height}</InfoRow>}
+          {photo.width && photo.height && (
+            <InfoRow label="Dimensions">
+              {photo.width} × {photo.height}
+            </InfoRow>
+          )}
           {photo.date && <InfoRow label="Date">{formatDate(photo.date)}</InfoRow>}
           {album && (
             <InfoRow label="Album" as="div">
-              <ViewerLink path={`/collections/albums/${photo.albumSlug}`} onFollow={onFollow}>{album.name}</ViewerLink>
+              <ViewerLink path={`/collections/albums/${photo.albumSlug}`} onFollow={onFollow}>
+                {album.name}
+              </ViewerLink>
             </InfoRow>
           )}
           {people.length > 0 && (

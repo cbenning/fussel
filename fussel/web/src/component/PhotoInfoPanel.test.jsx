@@ -7,7 +7,10 @@ vi.mock('../gallery.js', () => ({
 }));
 
 const FULL = {
-  name: 'full.jpg', width: 4000, height: 3000, albumSlug: 'trip',
+  name: 'full.jpg',
+  width: 4000,
+  height: 3000,
+  albumSlug: 'trip',
   exif: {
     camera: { make: 'Canon', model: 'R5', lens: 'RF 50', software: 'Fw 1' },
     shot: { exposure: '1/100', aperture: 'f/2', iso: '100', flash: 'Off' },
@@ -30,12 +33,22 @@ describe('PhotoInfoPanel', () => {
 
     expect(headings()).toEqual(['General', 'Camera', 'Shot', 'Image', 'Rights', 'Location']);
     expect(rows()).toEqual([
-      'File:full.jpg', 'Dimensions:4000 × 3000', 'Album:Trip',
-      'Camera:Canon R5', 'Lens:RF 50', 'Software:Fw 1',
-      'Exposure:1/100', 'Aperture:f/2', 'ISO:100', 'Flash:Off',
+      'File:full.jpg',
+      'Dimensions:4000 × 3000',
+      'Album:Trip',
+      'Camera:Canon R5',
+      'Lens:RF 50',
+      'Software:Fw 1',
+      'Exposure:1/100',
+      'Aperture:f/2',
+      'ISO:100',
+      'Flash:Off',
       'Color space:sRGB',
-      'Artist:Ada', 'Copyright:(c) Ada',
-      'Latitude:1', 'Longitude:2', 'Altitude:3'
+      'Artist:Ada',
+      'Copyright:(c) Ada',
+      'Latitude:1',
+      'Longitude:2',
+      'Altitude:3'
     ]);
   });
 
@@ -72,7 +85,17 @@ describe('PhotoInfoPanel', () => {
 
   it('follows the link of an album and of each person without following the href', () => {
     const onFollow = vi.fn();
-    show({ ...FULL, faces: [{ name: 'Ada', slug: 'ada' }, { name: 'Bob', slug: 'bob' }, { name: 'Ada', slug: 'ada' }] }, { onFollow });
+    show(
+      {
+        ...FULL,
+        faces: [
+          { name: 'Ada', slug: 'ada' },
+          { name: 'Bob', slug: 'bob' },
+          { name: 'Ada', slug: 'ada' }
+        ]
+      },
+      { onFollow }
+    );
 
     expect(screen.getByRole('link', { name: /Ada/ }).getAttribute('href')).toBe('#/collections/people/ada');
     fireEvent.click(screen.getByRole('link', { name: 'Trip' }));

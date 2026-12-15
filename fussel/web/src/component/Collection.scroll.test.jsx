@@ -19,17 +19,19 @@ vi.mock('../gallery.js', () => ({
     album: {
       name: 'Album',
       slug: 'album',
-      photos: [{ name: 'One', slug: 'one', src: '/one.jpg', srcSet: { '(500, 500)w': '/one-500.jpg' }, width: 4, height: 3 }],
-    },
+      photos: [
+        { name: 'One', slug: 'one', src: '/one.jpg', srcSet: { '(500, 500)w': '/one-500.jpg' }, width: 4, height: 3 }
+      ]
+    }
   },
   people_data: {},
   photos_data: [],
-  site_data: {},
+  site_data: {}
 }));
 
 vi.mock('swiper/react', () => ({
   Swiper: ({ children }) => <div data-testid="swiper">{children}</div>,
-  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>,
+  SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>
 }));
 
 vi.mock('swiper/modules', () => ({ Keyboard: {}, Pagination: {}, HashNavigation: {}, Navigation: {} }));
@@ -41,12 +43,12 @@ vi.mock('react-photo-album', () => ({
         <img key={photo.key} src={photo.src} alt={photo.alt} onClick={() => onClick({ photo, index })} />
       ))}
     </div>
-  ),
+  )
 }));
 vi.mock('react-photo-album/masonry.css', () => ({}));
 
 vi.mock('./withRouter', () => ({
-  default: (Component) => (props) => <Component {...props} navigate={() => {}} />,
+  default: (Component) => (props) => <Component {...props} navigate={() => {}} />
 }));
 
 const ALBUM = '/collections/albums/album';

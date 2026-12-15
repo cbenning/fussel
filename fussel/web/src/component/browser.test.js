@@ -1,7 +1,9 @@
 import { Scheduler } from './browser';
 
 describe('Scheduler', () => {
-  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] }));
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+  );
   afterEach(() => vi.useRealTimers());
 
   it('runs a timeout and a frame, then forgets them', () => {

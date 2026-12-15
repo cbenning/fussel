@@ -4,7 +4,7 @@
 // The exports are ES module live bindings: they hold empty defaults until
 // loadGallery() resolves, so call it (and await it) before rendering.
 
-const DATA_PATH = "static/_gallery/data";
+const DATA_PATH = 'static/_gallery/data';
 
 export let site_data = {};
 export let albums_data = {};
@@ -22,9 +22,9 @@ async function fetchJson(name) {
 
 export async function loadGallery() {
   [site_data, albums_data, people_data, photos_data] = await Promise.all([
-    fetchJson("site"),
-    fetchJson("albums"),
-    fetchJson("people"),
-    fetchJson("photos"),
+    fetchJson('site'),
+    fetchJson('albums'),
+    fetchJson('people'),
+    fetchJson('photos')
   ]);
 }

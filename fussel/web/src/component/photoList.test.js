@@ -7,7 +7,10 @@ describe('photoPeople', () => {
   it('lists each tagged person once', () => {
     const photo = { faces: [face('ada'), face('bob'), face('ada')] };
 
-    expect(photoPeople(photo)).toEqual([{ slug: 'ada', name: 'ADA' }, { slug: 'bob', name: 'BOB' }]);
+    expect(photoPeople(photo)).toEqual([
+      { slug: 'ada', name: 'ADA' },
+      { slug: 'bob', name: 'BOB' }
+    ]);
   });
 
   it('skips faces without a slug', () => {
@@ -85,7 +88,7 @@ describe('findPhotoIndex', () => {
   const photos = [
     { slug: 'img', albumSlug: 'a' },
     { slug: 'img', albumSlug: 'b' },
-    { slug: 'other', albumSlug: 'b' },
+    { slug: 'other', albumSlug: 'b' }
   ];
 
   it('finds a photo by slug', () => {

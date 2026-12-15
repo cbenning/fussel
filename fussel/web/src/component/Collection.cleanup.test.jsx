@@ -12,8 +12,15 @@ const swiperProps = vi.hoisted(() => ({ current: null }));
 
 vi.mock('../gallery.js', () => {
   const beach = {
-    name: 'Beach Photo', slug: 'beach-photo', albumSlug: 'vacation-2024', src: '/beach.jpg', thumb: '/beach-500.jpg',
-    srcSet: {}, width: 800, height: 600, date: '2024-06-01T10:00:00',
+    name: 'Beach Photo',
+    slug: 'beach-photo',
+    albumSlug: 'vacation-2024',
+    src: '/beach.jpg',
+    thumb: '/beach-500.jpg',
+    srcSet: {},
+    width: 800,
+    height: 600,
+    date: '2024-06-01T10:00:00',
     faces: [{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }]
   };
   return {
@@ -21,8 +28,8 @@ vi.mock('../gallery.js', () => {
       'vacation-2024': { name: 'Vacation 2024', slug: 'vacation-2024', photos: [beach] }
     },
     people_data: {
-      'ada': { name: 'Ada', slug: 'ada', photos: [{ slug: 'beach-photo' }] },
-      'bob': { name: 'Bob', slug: 'bob', photos: [] }
+      ada: { name: 'Ada', slug: 'ada', photos: [{ slug: 'beach-photo' }] },
+      bob: { name: 'Bob', slug: 'bob', photos: [] }
     },
     photos_data: [beach],
     site_data: { albums_enabled: true }
@@ -53,18 +60,21 @@ vi.mock('react-modal', () => {
 
 const mockNavigate = vi.fn();
 vi.mock('./withRouter', () => ({
-  default: (Component) => function WrappedComponent(props) {
-    return <Component {...props} navigate={mockNavigate} />;
-  }
+  default: (Component) =>
+    function WrappedComponent(props) {
+      return <Component {...props} navigate={mockNavigate} />;
+    }
 }));
 
-const renderCollection = (params) => render(
-  <HashRouter>
-    <Collection params={params} />
-  </HashRouter>
-);
+const renderCollection = (params) =>
+  render(
+    <HashRouter>
+      <Collection params={params} />
+    </HashRouter>
+  );
 
-const openViewer = () => renderCollection({ collectionType: 'photos', albumSlug: 'vacation-2024', image: 'beach-photo' });
+const openViewer = () =>
+  renderCollection({ collectionType: 'photos', albumSlug: 'vacation-2024', image: 'beach-photo' });
 
 const FAKE_ALL = { toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] };
 
@@ -109,8 +119,15 @@ describe('Collection robustness', () => {
       const navigate = vi.fn();
       const { faces } = { faces: [{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }] };
       render(
-        <FaceTagOverlay faces={faces} imageRef={{}} containerRef={{}} originalWidth={800} originalHeight={600}
-          navigate={navigate} onLeaveViewer={onLeaveViewer} />
+        <FaceTagOverlay
+          faces={faces}
+          imageRef={{}}
+          containerRef={{}}
+          originalWidth={800}
+          originalHeight={600}
+          navigate={navigate}
+          onLeaveViewer={onLeaveViewer}
+        />
       );
       fireEvent.click(screen.getByText('Ada'));
       expect(onLeaveViewer.mock.calls).toEqual([['/collections/people/ada']]);
@@ -122,8 +139,13 @@ describe('Collection robustness', () => {
     it('FaceTagOverlay', () => {
       vi.useFakeTimers(FAKE_ALL);
       const { unmount } = render(
-        <FaceTagOverlay faces={[{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }]}
-          imageRef={{}} containerRef={{}} originalWidth={800} originalHeight={600} />
+        <FaceTagOverlay
+          faces={[{ name: 'Ada', slug: 'ada', geometry: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }]}
+          imageRef={{}}
+          containerRef={{}}
+          originalWidth={800}
+          originalHeight={600}
+        />
       );
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       unmount();
@@ -151,7 +173,9 @@ describe('Collection robustness', () => {
 
   describe('blocked localStorage', () => {
     beforeEach(() => {
-      const blocked = () => { throw new DOMException('The operation is insecure.', 'SecurityError'); };
+      const blocked = () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      };
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
     });

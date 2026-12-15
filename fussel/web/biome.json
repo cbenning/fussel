@@ -1,18 +1,22 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": [
-      "src/**"
-    ]
+    "includes": ["src/**"]
   },
   "formatter": {
-    "enabled": false
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
   },
   "linter": {
     "enabled": true
   },
   "css": {
     "linter": {
+      "enabled": false
+    },
+    "formatter": {
       "enabled": false
     }
   },
@@ -21,10 +25,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/**/*.test.jsx",
-        "src/**/*.test.js"
-      ],
+      "includes": ["src/**/*.test.jsx", "src/**/*.test.js"],
       "linter": {
         "rules": {
           "a11y": "off",
@@ -35,5 +36,11 @@
         }
       }
     }
-  ]
+  ],
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "none"
+    }
+  }
 }

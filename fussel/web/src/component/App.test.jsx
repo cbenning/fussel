@@ -70,5 +70,4 @@ describe('App', () => {
     const navbar = screen.getByTestId('navbar');
     expect(navbar).toHaveAttribute('data-has-people', 'true');
   });
-
 });

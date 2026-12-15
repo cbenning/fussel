@@ -4,7 +4,7 @@ import PeopleFilter from './PeopleFilter';
 const PEOPLE = {
   zed: { name: 'Zed' },
   ada: { name: 'Ada' },
-  cy: { name: 'Cy Adams' },
+  cy: { name: 'Cy Adams' }
 };
 
 const show = (props = {}) => {

@@ -1,17 +1,17 @@
-import { Component } from "react";
-import { Keyboard, Pagination, HashNavigation, Navigation } from "swiper/modules";
+import { Component } from 'react';
+import { Keyboard, Pagination, HashNavigation, Navigation } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import 'swiper/css';
-import 'swiper/css/navigation'
-import 'swiper/css/pagination'
+import 'swiper/css/navigation';
+import 'swiper/css/pagination';
 import Modal from 'react-modal';
-import { site_data } from "../gallery.js";
-import { Scheduler, readSetting, saveSetting } from "./browser";
-import FaceTagOverlay from "./FaceTagOverlay";
-import PhotoInfoPanel from "./PhotoInfoPanel";
-import Icon from "./Icon";
-import { findPhotoIndex } from "./photoList";
-import { photoKey, photoPath } from "./photoPaths";
+import { site_data } from '../gallery.js';
+import { Scheduler, readSetting, saveSetting } from './browser';
+import FaceTagOverlay from './FaceTagOverlay';
+import PhotoInfoPanel from './PhotoInfoPanel';
+import Icon from './Icon';
+import { findPhotoIndex } from './photoList';
+import { photoKey, photoPath } from './photoPaths';
 
 Modal.setAppElement('#app');
 
@@ -20,7 +20,6 @@ Modal.setAppElement('#app');
 //   isOpen, photos, params (the route's params), currentIndex, onIndexChange(index),
 //   onClose() to go back to the grid, onLeave(path) to follow a link out of the viewer
 export default class PhotoViewer extends Component {
-
   constructor(props) {
     super(props);
     this.state = {
@@ -50,7 +49,7 @@ export default class PhotoViewer extends Component {
       return current;
     }
     return Math.max(0, Array.from(swiper.slides).findIndex(matches));
-  }
+  };
 
   handleSlideChange = (swiper) => {
     const newIndex = swiper.activeIndex;
@@ -63,7 +62,7 @@ export default class PhotoViewer extends Component {
       panY: 0,
       isDragging: false
     });
-    
+
     // Update refs when slide changes - find the new active image
     // Use requestAnimationFrame to ensure slide transition is complete
     this.scheduler.frame(() => {
@@ -85,20 +84,20 @@ export default class PhotoViewer extends Component {
         }
       });
     });
-  }
+  };
 
   togglePhotoInfo = () => {
-    this.setState(prevState => {
+    this.setState((prevState) => {
       const newState = { showPhotoInfo: !prevState.showPhotoInfo };
       // Persist photo info toggle state to localStorage
       saveSetting('fussel_showPhotoInfo', newState.showPhotoInfo.toString());
       return newState;
     });
-  }
+  };
 
   handleDownload = (photo) => {
     if (!photo?.originalSrc) return;
-    
+
     // Create a temporary anchor element to trigger download
     const link = document.createElement('a');
     link.href = photo.originalSrc;
@@ -106,16 +105,16 @@ export default class PhotoViewer extends Component {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  }
+  };
 
   toggleFaceTags = () => {
-    this.setState(prevState => {
+    this.setState((prevState) => {
       const newState = { showFaceTags: !prevState.showFaceTags };
       // Persist face tag toggle state to localStorage
       saveSetting('fussel_showFaceTags', newState.showFaceTags.toString());
       return newState;
     });
-  }
+  };
 
   // How far the image can be panned from the centre at this zoom level: its overflow
   // beyond the container, shared between both sides. null when no image is on screen.
@@ -131,7 +130,7 @@ export default class PhotoViewer extends Component {
       x: Math.max(0, (img.offsetWidth * zoomLevel - containerRect.width) / 2),
       y: Math.max(0, (img.offsetHeight * zoomLevel - containerRect.height) / 2)
     };
-  }
+  };
 
   // Keep the pan offset within the zoomed image's overflow at the given zoom
   // level; at 1x there is nothing to pan, so it resets to the centre.
@@ -144,22 +143,22 @@ export default class PhotoViewer extends Component {
       panX: Math.max(-limits.x, Math.min(limits.x, panX)),
       panY: Math.max(-limits.y, Math.min(limits.y, panY))
     };
-  }
+  };
 
   // Zoom handlers
   handleZoomIn = () => {
-    this.setState(prevState => {
+    this.setState((prevState) => {
       const zoomLevel = Math.min(4.0, prevState.zoomLevel + 0.25);
       return { zoomLevel, ...this.clampPan(zoomLevel, prevState.panX, prevState.panY) };
     });
-  }
+  };
 
   handleZoomOut = () => {
-    this.setState(prevState => {
+    this.setState((prevState) => {
       const zoomLevel = Math.max(1.0, prevState.zoomLevel - 0.25);
       return { zoomLevel, ...this.clampPan(zoomLevel, prevState.panX, prevState.panY) };
     });
-  }
+  };
 
   handleResetZoom = () => {
     this._isDragging = false;
@@ -169,7 +168,7 @@ export default class PhotoViewer extends Component {
       panY: 0,
       isDragging: false
     });
-  }
+  };
 
   // Keyboard handlers
   handleKeyDown = (e) => {
@@ -216,19 +215,19 @@ export default class PhotoViewer extends Component {
         this.setState(this.clampPan(this.state.zoomLevel, this.state.panX + stepX, this.state.panY + stepY));
       }
     }
-  }
+  };
 
   // Double-click to zoom
   handleDoubleClick = (e) => {
     // Only handle double-clicks on images
     if (e.target.tagName !== 'IMG') return;
-    
+
     // Don't handle if double-clicking on a face tag label
     if (e.target.closest('.face-tag-label')) return;
-    
+
     e.preventDefault();
     e.stopPropagation();
-    
+
     if (this.state.zoomLevel > 1.0) {
       // If zoomed, reset to normal (fit to screen)
       this.handleResetZoom();
@@ -240,7 +239,7 @@ export default class PhotoViewer extends Component {
         panY: 0
       });
     }
-  }
+  };
 
   // Mouse drag handlers - use pointer events for better compatibility
   handlePointerDown = (e) => {
@@ -248,7 +247,7 @@ export default class PhotoViewer extends Component {
     if (this.state.zoomLevel <= 1.0) {
       return;
     }
-    
+
     // Find the image - could be target or within currentTarget
     let imgElement = e.target;
     if (e.target.tagName !== 'IMG') {
@@ -258,7 +257,7 @@ export default class PhotoViewer extends Component {
         return;
       }
     }
-    
+
     // Don't handle if clicking on a face tag label (those should navigate)
     if (e.target.closest('.face-tag-label')) {
       return;
@@ -283,7 +282,7 @@ export default class PhotoViewer extends Component {
         this.swiperRef.touchEventsData.touchesCurrent = {};
       }
     }
-    
+
     // Set synchronous flag immediately (before async setState)
     this._isDragging = true;
     this.dragStartX = e.clientX;
@@ -291,7 +290,7 @@ export default class PhotoViewer extends Component {
     this.dragStartPanX = this.state.panX;
     this.dragStartPanY = this.state.panY;
     this.currentImageRef = imgElement;
-    
+
     // Update state (async)
     this.setState({ isDragging: true });
 
@@ -299,14 +298,14 @@ export default class PhotoViewer extends Component {
     document.addEventListener('pointercancel', this.handlePointerUp, { capture: true });
     document.addEventListener('pointermove', this.handlePointerMove, { capture: true, passive: false });
     document.addEventListener('pointerup', this.handlePointerUp, { capture: true });
-  }
+  };
 
   handlePointerMove = (e) => {
     // Use synchronous flag since setState is async
     if (!this._isDragging || this.state.zoomLevel <= 1.0) {
       return;
     }
-    
+
     if (!this.currentImageRef) {
       const currentSlide = document.querySelector('.swiper-slide-active .swiper-image');
       if (currentSlide) {
@@ -319,21 +318,23 @@ export default class PhotoViewer extends Component {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
-    
+
     if (!this.currentImageRef.parentElement) return;
 
-    this.setState(this.clampPan(
-      this.state.zoomLevel,
-      this.dragStartPanX + e.clientX - this.dragStartX,
-      this.dragStartPanY + e.clientY - this.dragStartY
-    ));
-  }
+    this.setState(
+      this.clampPan(
+        this.state.zoomLevel,
+        this.dragStartPanX + e.clientX - this.dragStartX,
+        this.dragStartPanY + e.clientY - this.dragStartY
+      )
+    );
+  };
 
   handlePointerUp = () => {
     if (this._isDragging || this.state.isDragging) {
       this._isDragging = false;
       this.setState({ isDragging: false });
-      
+
       if (this.swiperRef) {
         if (this.state.zoomLevel === 1.0) {
           this.swiperRef.allowTouchMove = true;
@@ -343,12 +344,12 @@ export default class PhotoViewer extends Component {
           }
         }
       }
-      
+
       document.removeEventListener('pointercancel', this.handlePointerUp, { capture: true });
       document.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
       document.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
     }
-  }
+  };
 
   componentDidMount() {
     window.addEventListener('keydown', this.handleKeyDown, true);
@@ -376,8 +377,11 @@ export default class PhotoViewer extends Component {
 
     // Update photo index if the URL changed (e.g., clicking a photo in gallery) or the list did
     // (the people filter or the sort order changed)
-    if (this.swiperRef && this.props.params.image &&
-        (prevProps.params.image !== this.props.params.image || prevProps.photos !== this.props.photos)) {
+    if (
+      this.swiperRef &&
+      this.props.params.image &&
+      (prevProps.params.image !== this.props.params.image || prevProps.photos !== this.props.photos)
+    ) {
       // Use albumSlug from URL params if available for disambiguation
       const albumSlug = this.props.params.albumSlug;
       const photoIndex = findPhotoIndex(this.props.photos, this.props.params.image, albumSlug, this.props.currentIndex);
@@ -411,7 +415,6 @@ export default class PhotoViewer extends Component {
         preventScroll={true}
         // react-modal adds these classes while open; index.css locks scrolling with them
         htmlOpenClassName="ReactModal__Html--open"
-      
         style={{
           overlay: {
             backgroundColor: 'rgba(0, 0, 0, 0.85)',
@@ -427,193 +430,241 @@ export default class PhotoViewer extends Component {
           }
         }}
       >
-        <button type="button" className="button is-text modal-close-button" onClick={this.props.onClose} aria-label="Close viewer" title="Close viewer">
+        <button
+          type="button"
+          className="button is-text modal-close-button"
+          onClick={this.props.onClose}
+          aria-label="Close viewer"
+          title="Close viewer"
+        >
           <span className="icon is-small">
             <Icon name="times" />
           </span>
         </button>
         <div className="modal-info-bar">
-          <span className="photo-counter">{currentIndex + 1} / {totalPhotos}</span>
-          <button type="button" className="button is-text modal-info-button" onClick={this.handleZoomIn} title="Zoom in (+)">
+          <span className="photo-counter">
+            {currentIndex + 1} / {totalPhotos}
+          </span>
+          <button
+            type="button"
+            className="button is-text modal-info-button"
+            onClick={this.handleZoomIn}
+            title="Zoom in (+)"
+          >
             <span className="icon is-small">
               <Icon name="search-plus" />
             </span>
           </button>
-          <button type="button" className="button is-text modal-info-button" onClick={this.handleZoomOut} title="Zoom out (-)">
+          <button
+            type="button"
+            className="button is-text modal-info-button"
+            onClick={this.handleZoomOut}
+            title="Zoom out (-)"
+          >
             <span className="icon is-small">
               <Icon name="search-minus" />
             </span>
           </button>
           {this.state.zoomLevel > 1.0 && (
-            <button type="button" className="button is-text modal-info-button" onClick={this.handleResetZoom} title="Reset zoom (Escape)">
+            <button
+              type="button"
+              className="button is-text modal-info-button"
+              onClick={this.handleResetZoom}
+              title="Reset zoom (Escape)"
+            >
               <span className="icon is-small">
                 <Icon name="compress" />
               </span>
             </button>
           )}
           {currentPhoto?.faces && currentPhoto.faces.length > 0 && (
-            <button type="button" className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`} onClick={this.toggleFaceTags} title="Toggle face tags">
+            <button
+              type="button"
+              className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`}
+              onClick={this.toggleFaceTags}
+              title="Toggle face tags"
+            >
               <span className="icon is-small">
                 <Icon name="user-friends" />
               </span>
             </button>
           )}
           {site_data.allow_download && currentPhoto?.originalSrc && (
-            <button type="button" className="button is-text modal-info-button" onClick={() => this.handleDownload(currentPhoto)} title="Download original photo">
+            <button
+              type="button"
+              className="button is-text modal-info-button"
+              onClick={() => this.handleDownload(currentPhoto)}
+              title="Download original photo"
+            >
               <span className="icon is-small">
                 <Icon name="download" />
               </span>
             </button>
           )}
-          <button type="button" className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`} onClick={this.togglePhotoInfo} title="Toggle photo info">
+          <button
+            type="button"
+            className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`}
+            onClick={this.togglePhotoInfo}
+            title="Toggle photo info"
+          >
             <span className="icon is-small">
               <Icon name="info-circle" />
             </span>
           </button>
         </div>
         <div className="modal-body">
-        <div className="modal-photo-area">
-        <Swiper
-          slidesPerView={1}
-          onSlideChange={this.handleSlideChange}
-          onSwiper={(swiper) => { 
-            this.swiperRef = swiper;
-            // Set initial photo index if opening from URL hash
-            // Use displayPhotos which is already filtered and sorted
-            if (this.props.params.image) {
-              // Use albumSlug from URL params if available for disambiguation
-              const albumSlug = this.props.params.albumSlug;
-              const photoIndex = findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, currentIndex);
-              if (photoIndex !== -1) {
-                this.props.onIndexChange(photoIndex);
-                // Use requestAnimationFrame to ensure DOM is ready
-                this.scheduler.frame(() => {
-                  swiper.slideTo(photoIndex);
-                });
-              } else {
-                // The URL's photo is not in this list (a filter removed it): the viewer shows
-                // the slide Swiper picked, and only that slide and its neighbours have an image
-                this.props.onIndexChange(swiper.activeIndex);
-              }
-            }
-          }}
-          navigation={{
-            enabled: this.state.zoomLevel === 1.0,
-          }}
-          keyboard={{ 
-            enabled: this.state.zoomLevel === 1.0,
-          }}
-          allowTouchMove={this.state.zoomLevel === 1.0}
-          simulateTouch={this.state.zoomLevel === 1.0}
-          pagination={{ type: 'fraction' }}
-          hashNavigation={{
-            watchState: true,
-            getSlideIndex: this.getSlideIndexForHash,
-            // One history entry for the viewer, not one per slide
-            replaceState: true,
-          }}
-          modules={[Keyboard, HashNavigation, Pagination, Navigation]}
-          className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
-        >
-          {
-            displayPhotos.map((x, i) => {
-              const isCurrent = i === currentIndex;
-              // Only the current photo and its neighbours get an <img>, so opening
-              // one photo does not download the whole collection at full size.
-              const nearCurrent = Math.abs(i - currentIndex) <= 1;
-              const collectionType = this.props.params.collectionType || 'photos';
-              const collection = this.props.params.collection;
-            
-              const hashUrl = photoPath(collectionType, collection, x);
+          <div className="modal-photo-area">
+            <Swiper
+              slidesPerView={1}
+              onSlideChange={this.handleSlideChange}
+              onSwiper={(swiper) => {
+                this.swiperRef = swiper;
+                // Set initial photo index if opening from URL hash
+                // Use displayPhotos which is already filtered and sorted
+                if (this.props.params.image) {
+                  // Use albumSlug from URL params if available for disambiguation
+                  const albumSlug = this.props.params.albumSlug;
+                  const photoIndex = findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, currentIndex);
+                  if (photoIndex !== -1) {
+                    this.props.onIndexChange(photoIndex);
+                    // Use requestAnimationFrame to ensure DOM is ready
+                    this.scheduler.frame(() => {
+                      swiper.slideTo(photoIndex);
+                    });
+                  } else {
+                    // The URL's photo is not in this list (a filter removed it): the viewer shows
+                    // the slide Swiper picked, and only that slide and its neighbours have an image
+                    this.props.onIndexChange(swiper.activeIndex);
+                  }
+                }
+              }}
+              navigation={{
+                enabled: this.state.zoomLevel === 1.0
+              }}
+              keyboard={{
+                enabled: this.state.zoomLevel === 1.0
+              }}
+              allowTouchMove={this.state.zoomLevel === 1.0}
+              simulateTouch={this.state.zoomLevel === 1.0}
+              pagination={{ type: 'fraction' }}
+              hashNavigation={{
+                watchState: true,
+                getSlideIndex: this.getSlideIndexForHash,
+                // One history entry for the viewer, not one per slide
+                replaceState: true
+              }}
+              modules={[Keyboard, HashNavigation, Pagination, Navigation]}
+              className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
+            >
+              {displayPhotos.map((x, i) => {
+                const isCurrent = i === currentIndex;
+                // Only the current photo and its neighbours get an <img>, so opening
+                // one photo does not download the whole collection at full size.
+                const nearCurrent = Math.abs(i - currentIndex) <= 1;
+                const collectionType = this.props.params.collectionType || 'photos';
+                const collection = this.props.params.collection;
 
-              return (
-                <SwiperSlide key={photoKey(x)} slug={x.slug} data-hash={hashUrl}>
-                <div 
-                  className="swiper-slide-content"
-                  onPointerDown={this.state.zoomLevel > 1.0 && isCurrent ? this.handlePointerDown : undefined}
-                  style={this.state.zoomLevel > 1.0 && isCurrent ? { cursor: 'grab', touchAction: 'none' } : undefined}
-                >
-                  {nearCurrent && <img 
-                    title={x.name} 
-                    alt={x.name}
-                    src={x.src}
-                    loading="lazy"
-                    className={`swiper-image ${this.state.zoomLevel > 1.0 && isCurrent ? 'zoomed' : ''}`}
-                    data-slug={x.slug}
-                    draggable={allowDownload && this.state.zoomLevel === 1.0}
-                    onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
-                    onDoubleClick={this.handleDoubleClick}
-                    style={this.state.zoomLevel > 1.0 && isCurrent ? {
-                      transform: `translate(calc(-50% + ${this.state.panX}px), calc(-50% + ${this.state.panY}px)) scale(${this.state.zoomLevel})`,
-                      transition: this._isDragging ? 'none' : 'transform 0.2s ease',
-                      // Panning is handled by the pointer handlers, so the browser must not scroll or zoom
-                      touchAction: 'none'
-                    } : undefined}
-                    ref={(imgEl) => {
-                      // Attach native event listeners directly to bypass React/Swiper
-                      if (imgEl && this.state.zoomLevel > 1.0 && isCurrent) {
-                        // Remove the old listener if there is one (options must match the add)
-                        if (imgEl._panHandler) {
-                          imgEl.removeEventListener('pointerdown', imgEl._panHandler, { capture: true });
-                        }
-                        // Create new handler
-                        imgEl._panHandler = (e) => {
-                          this.handlePointerDown(e);
-                        };
-                        imgEl.addEventListener('pointerdown', imgEl._panHandler, { capture: true });
-                        this.currentImageRef = imgEl;
+                const hashUrl = photoPath(collectionType, collection, x);
+
+                return (
+                  <SwiperSlide key={photoKey(x)} slug={x.slug} data-hash={hashUrl}>
+                    <div
+                      className="swiper-slide-content"
+                      onPointerDown={this.state.zoomLevel > 1.0 && isCurrent ? this.handlePointerDown : undefined}
+                      style={
+                        this.state.zoomLevel > 1.0 && isCurrent ? { cursor: 'grab', touchAction: 'none' } : undefined
                       }
-                    }}
-                    onLoad={(e) => {
-                      // Update refs for the currently active photo when its image loads
-                      // Check both slug and index to ensure we're updating the right image
-                      const currentPhoto = displayPhotos[currentIndex];
-                      if (currentPhoto === x) {
-                        this.imageRef = e.target;
-                        this.currentImageRef = e.target;
-                        this.slideContentRef = e.target.parentElement;
-                        // Force update when image loads so FaceTagOverlay can recalculate
-                        // Use multiple requestAnimationFrame calls and a small delay to ensure image is fully rendered and dimensions are stable
-                        if (this.state.showFaceTags) {
-                          this.scheduler.frame(() => {
-                            this.scheduler.frame(() => {
-                              // Additional delay to ensure browser has finished layout calculations
-                              this.scheduler.timeout(() => {
-                                this.forceUpdate();
-                              }, 50);
-                            });
-                          });
-                        }
-                      }
-                    }}
-                  />}
-                  {this.state.showFaceTags && this.state.zoomLevel === 1.0 && x.faces && x.faces.length > 0 && isCurrent && this.imageRef && this.slideContentRef && 
-                   this.imageRef.complete && this.imageRef.naturalWidth > 0 && this.imageRef.naturalHeight > 0 && (
-                    <FaceTagOverlay 
-                      key={photoKey(x)}
-                      faces={x.faces} 
-                      imageRef={this.imageRef}
-                      containerRef={this.slideContentRef}
-                      originalWidth={x.width} 
-                      originalHeight={x.height}
-                      navigate={this.props.navigate}
-                      onLeaveViewer={this.props.onLeave}
-                    />
-                  )}
-                </div>
-                </SwiperSlide>
-              );
-            })
-          }
-        </Swiper>
-        </div>
-        {this.state.showPhotoInfo && currentPhoto && (
-          <PhotoInfoPanel
-            photo={currentPhoto}
-            onFollow={this.props.onLeave}
-            onClose={this.togglePhotoInfo}
-          />
-        )}
+                    >
+                      {nearCurrent && (
+                        <img
+                          title={x.name}
+                          alt={x.name}
+                          src={x.src}
+                          loading="lazy"
+                          className={`swiper-image ${this.state.zoomLevel > 1.0 && isCurrent ? 'zoomed' : ''}`}
+                          data-slug={x.slug}
+                          draggable={allowDownload && this.state.zoomLevel === 1.0}
+                          onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
+                          onDoubleClick={this.handleDoubleClick}
+                          style={
+                            this.state.zoomLevel > 1.0 && isCurrent
+                              ? {
+                                  transform: `translate(calc(-50% + ${this.state.panX}px), calc(-50% + ${this.state.panY}px)) scale(${this.state.zoomLevel})`,
+                                  transition: this._isDragging ? 'none' : 'transform 0.2s ease',
+                                  // Panning is handled by the pointer handlers, so the browser must not scroll or zoom
+                                  touchAction: 'none'
+                                }
+                              : undefined
+                          }
+                          ref={(imgEl) => {
+                            // Attach native event listeners directly to bypass React/Swiper
+                            if (imgEl && this.state.zoomLevel > 1.0 && isCurrent) {
+                              // Remove the old listener if there is one (options must match the add)
+                              if (imgEl._panHandler) {
+                                imgEl.removeEventListener('pointerdown', imgEl._panHandler, { capture: true });
+                              }
+                              // Create new handler
+                              imgEl._panHandler = (e) => {
+                                this.handlePointerDown(e);
+                              };
+                              imgEl.addEventListener('pointerdown', imgEl._panHandler, { capture: true });
+                              this.currentImageRef = imgEl;
+                            }
+                          }}
+                          onLoad={(e) => {
+                            // Update refs for the currently active photo when its image loads
+                            // Check both slug and index to ensure we're updating the right image
+                            const currentPhoto = displayPhotos[currentIndex];
+                            if (currentPhoto === x) {
+                              this.imageRef = e.target;
+                              this.currentImageRef = e.target;
+                              this.slideContentRef = e.target.parentElement;
+                              // Force update when image loads so FaceTagOverlay can recalculate
+                              // Use multiple requestAnimationFrame calls and a small delay to ensure image is fully rendered and dimensions are stable
+                              if (this.state.showFaceTags) {
+                                this.scheduler.frame(() => {
+                                  this.scheduler.frame(() => {
+                                    // Additional delay to ensure browser has finished layout calculations
+                                    this.scheduler.timeout(() => {
+                                      this.forceUpdate();
+                                    }, 50);
+                                  });
+                                });
+                              }
+                            }
+                          }}
+                        />
+                      )}
+                      {this.state.showFaceTags &&
+                        this.state.zoomLevel === 1.0 &&
+                        x.faces &&
+                        x.faces.length > 0 &&
+                        isCurrent &&
+                        this.imageRef &&
+                        this.slideContentRef &&
+                        this.imageRef.complete &&
+                        this.imageRef.naturalWidth > 0 &&
+                        this.imageRef.naturalHeight > 0 && (
+                          <FaceTagOverlay
+                            key={photoKey(x)}
+                            faces={x.faces}
+                            imageRef={this.imageRef}
+                            containerRef={this.slideContentRef}
+                            originalWidth={x.width}
+                            originalHeight={x.height}
+                            navigate={this.props.navigate}
+                            onLeaveViewer={this.props.onLeave}
+                          />
+                        )}
+                    </div>
+                  </SwiperSlide>
+                );
+              })}
+            </Swiper>
+          </div>
+          {this.state.showPhotoInfo && currentPhoto && (
+            <PhotoInfoPanel photo={currentPhoto} onFollow={this.props.onLeave} onClose={this.togglePhotoInfo} />
+          )}
         </div>
       </Modal>
     );

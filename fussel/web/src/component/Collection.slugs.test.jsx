@@ -17,24 +17,27 @@ vi.mock('../gallery.js', () => {
     width: 100,
     height: 100,
     date,
-    faces: [face(person.name, person.slug)],
+    faces: [face(person.name, person.slug)]
   });
   const inA = photo('a', '2024-01-02T00:00:00', { name: 'Alice', slug: 'alice' });
   const inB = photo('b', '2024-01-01T00:00:00', { name: 'Bob', slug: 'bob' });
   // albums.json and people.json are written before photos get their albumSlug
-  const withoutAlbum = (p) => { const { albumSlug, ...rest } = p; return rest; };
+  const withoutAlbum = (p) => {
+    const { albumSlug, ...rest } = p;
+    return rest;
+  };
   return {
     albums_data: {
       a: { name: 'A', slug: 'a', photos: [withoutAlbum(inA)] },
-      b: { name: 'B', slug: 'b', photos: [withoutAlbum(inB)] },
+      b: { name: 'B', slug: 'b', photos: [withoutAlbum(inB)] }
     },
     people_data: {
       alice: { name: 'Alice', slug: 'alice', photos: [withoutAlbum(inA)] },
       bob: { name: 'Bob', slug: 'bob', photos: [withoutAlbum(inB)] },
-      both: { name: 'Both', slug: 'both', photos: [withoutAlbum(inA), withoutAlbum(inB)] },
+      both: { name: 'Both', slug: 'both', photos: [withoutAlbum(inA), withoutAlbum(inB)] }
     },
     photos_data: [inA, inB],
-    site_data: {},
+    site_data: {}
   };
 });
 
@@ -45,9 +48,13 @@ vi.mock('swiper/react', async () => {
       React.useEffect(() => {
         if (onSwiper) onSwiper({ slideTo: () => {}, slides: [] });
       }, []);
-      return <div className={className} data-testid="swiper">{children}</div>;
+      return (
+        <div className={className} data-testid="swiper">
+          {children}
+        </div>
+      );
     },
-    SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>,
+    SwiperSlide: ({ children }) => <div data-testid="swiper-slide">{children}</div>
   };
 });
 
@@ -60,7 +67,7 @@ vi.mock('react-photo-album', () => ({
         <img key={photo.key} src={photo.src} alt={photo.alt} onClick={() => onClick({ photo, index })} />
       ))}
     </div>
-  ),
+  )
 }));
 
 vi.mock('react-photo-album/masonry.css', () => ({}));
@@ -72,7 +79,7 @@ vi.mock('react-modal', () => {
 });
 
 vi.mock('./withRouter', () => ({
-  default: (Component) => (props) => <Component {...props} navigate={() => {}} />,
+  default: (Component) => (props) => <Component {...props} navigate={() => {}} />
 }));
 
 const view = (params) => (
@@ -94,8 +101,7 @@ describe('Collection with the same photo slug in two albums', () => {
     consoleError.mockRestore();
   });
 
-  const duplicateKeyWarnings = () =>
-    consoleError.mock.calls.filter((args) => args.join(' ').includes('same key'));
+  const duplicateKeyWarnings = () => consoleError.mock.calls.filter((args) => args.join(' ').includes('same key'));
 
   it('gives grid photos and slides distinct React keys', () => {
     render(view({ collectionType: 'photos', albumSlug: 'b', image: 'img-0001' }));
