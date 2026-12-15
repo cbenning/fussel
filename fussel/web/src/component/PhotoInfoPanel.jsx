@@ -1,6 +1,7 @@
 import React from "react";
 import { albums_data, site_data } from "../gallery.js";
 import Icon from "./Icon";
+import { photoPeople } from "./photoList";
 
 // Fields of each exif group in display order: [key in the photo's exif data, label]
 const SHOT_FIELDS = [
@@ -75,7 +76,8 @@ function ViewerLink({ path, onFollow, children }) {
 
 // The details of one photo beside the viewer.
 // onFollow(path) goes to another page of the gallery, onClose hides the panel.
-export default function PhotoInfoPanel({ photo, people, onFollow, onClose }) {
+export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
+  const people = photoPeople(photo);
   const exif = photo.exif || {};
   const camera = exif.camera;
   const album = site_data.albums_enabled && photo.albumSlug && albums_data && albums_data[photo.albumSlug];

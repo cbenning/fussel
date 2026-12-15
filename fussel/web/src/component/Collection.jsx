@@ -21,6 +21,7 @@ import FaceTagOverlay from "./FaceTagOverlay";
 import PhotoInfoPanel from "./PhotoInfoPanel";
 import PhotosControls from "./PhotosControls";
 import { collectionPath, photoKey, photoPath } from "./photoPaths";
+import { filterByPeople, findPhotoIndex, sortByDate } from "./photoList";
 import Icon from "./Icon";
 
 Modal.setAppElement('#app');
@@ -171,29 +172,6 @@ class Collection extends Component {
     return {}
   }
 
-  // Helper function to find photo by slug, optionally using albumSlug for disambiguation.
-  // A slug alone can match photos from several albums, so keep currentIndex when that
-  // photo already matches.
-  findPhotoIndex = (photos, slug, albumSlug, currentIndex) => {
-    const current = photos[currentIndex];
-    if (current && current.slug === slug && (!albumSlug || current.albumSlug === albumSlug)) {
-      return currentIndex;
-    }
-    if (!albumSlug) {
-      // No albumSlug provided - find first match (backward compatibility)
-      return photos.findIndex(p => p.slug === slug);
-    }
-    
-    // Try to find exact match with albumSlug first
-    const exactMatch = photos.findIndex(p => p.slug === slug && p.albumSlug === albumSlug);
-    if (exactMatch !== -1) {
-      return exactMatch;
-    }
-    
-    // Fallback: if no exact match, find first with matching slug
-    return photos.findIndex(p => p.slug === slug);
-  }
-
   // Swiper's own lookup takes the first slide with the URL's hash. People views
   // can hold several photos with that URL, so stay on the current one if it matches.
   getSlideIndexForHash = (swiper, hash) => {
@@ -270,51 +248,6 @@ class Collection extends Component {
     });
   }
 
-  getPhotoPeople = (photo) => {
-    if (!photo || !Array.isArray(photo.faces)) return [];
-    const people = [];
-    for (const face of photo.faces) {
-      if (face && face.slug && !people.some(p => p.slug === face.slug)) {
-        people.push({ name: face.name, slug: face.slug });
-      }
-    }
-    return people;
-  }
-
-  // Photos filtering and sorting
-  getFilteredPhotos = (photos) => {
-    if (!photos) return [];
-    if (this.state.selectedPeople.length === 0) {
-      return photos;
-    }
-    return photos.filter(photo => {
-      // Check if photo has ALL selected people (AND logic, not OR)
-      if (!photo || !Array.isArray(photo.faces) || photo.faces.length === 0) {
-        return false;
-      }
-      
-      // Get all face slugs in this photo (filter out any undefined/null/invalid slugs)
-      const photoFaceSlugs = photo.faces
-        .map(face => (face && typeof face === 'object' ? face.slug : null))
-        .filter(slug => slug !== null && slug !== undefined && slug !== '');
-      
-      // Check that every selected person is present in the photo
-      return this.state.selectedPeople.every(slug => photoFaceSlugs.includes(slug));
-    });
-  }
-
-  getSortedAndFilteredPhotos = (photos) => {
-    const filtered = this.getFilteredPhotos(photos);
-    
-    // Sort a copy by date only: photos_data is shared module state. Parse each
-    // date once instead of in every comparison.
-    const direction = this.state.sortOrder === 'asc' ? 1 : -1;
-    return filtered
-      .map(photo => ({ photo, time: photo.date ? new Date(photo.date).getTime() : 0 }))
-      .sort((a, b) => (a.time > b.time ? direction : (a.time < b.time ? -direction : 0)))
-      .map(entry => entry.photo);
-  }
-
   // The derived photo lists depend only on the collection, the people filter and
   // the sort order, so rebuild them only when one of those changes, not on every
   // pan or toggle re-render.
@@ -327,7 +260,7 @@ class Collection extends Component {
         memo.selectedPeople === selectedPeople && memo.sortOrder === sortOrder) {
       return memo;
     }
-    const photos = collectionType === 'photos' ? this.getSortedAndFilteredPhotos(source) : source;
+    const photos = collectionType === 'photos' ? sortByDate(filterByPeople(source, selectedPeople), sortOrder) : source;
     const albumPhotos = photos.map((image, i) => ({
       src: image.thumb || image.src,
       width: image.width,
@@ -634,7 +567,7 @@ class Collection extends Component {
       
       // Use albumSlug from URL params if available for disambiguation
       const albumSlug = this.props.params.albumSlug;
-      const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
+      const photoIndex = findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
       if (photoIndex !== -1 && photoIndex !== this.state.currentPhotoIndex) {
         this.setState({ currentPhotoIndex: photoIndex });
         this.swiperRef.slideTo(photoIndex);
@@ -698,7 +631,6 @@ class Collection extends Component {
     
     const totalPhotos = displayPhotos.length;
     const currentPhoto = displayPhotos[this.state.currentPhotoIndex] || null;
-    const photoPeople = currentPhoto ? this.getPhotoPeople(currentPhoto) : [];
     const allowDownload = site_data.allow_download;
     
     return (
@@ -886,7 +818,7 @@ class Collection extends Component {
               if (this.props.params.image) {
                 // Use albumSlug from URL params if available for disambiguation
                 const albumSlug = this.props.params.albumSlug;
-                const photoIndex = this.findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
+                const photoIndex = findPhotoIndex(displayPhotos, this.props.params.image, albumSlug, this.state.currentPhotoIndex);
                 if (photoIndex !== -1) {
                   this.setState({ currentPhotoIndex: photoIndex });
                   // Use requestAnimationFrame to ensure DOM is ready
@@ -1013,7 +945,6 @@ class Collection extends Component {
           {this.state.showPhotoInfo && currentPhoto && (
             <PhotoInfoPanel
               photo={currentPhoto}
-              people={photoPeople}
               onFollow={this.followViewerLink}
               onClose={this.togglePhotoInfo}
             />
