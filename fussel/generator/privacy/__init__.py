@@ -12,3 +12,4 @@ from .files import TEMPORARY_SUFFIX as TEMPORARY_SUFFIX
 from .files import copy_without_location as copy_without_location
 from .files import scrub_file as scrub_file
 from .location import remove_location as remove_location
+from .motion import extract_motion as extract_motion

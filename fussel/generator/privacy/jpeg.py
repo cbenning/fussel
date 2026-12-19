@@ -4,6 +4,7 @@ import re
 import struct
 
 from .exif import clean_exif
+from .motion import attach_motion, extract_motion
 
 # A marker inside JPEG data: 0xFF followed by anything but a stuffed zero, a restart marker or a fill byte
 _JPEG_MARKER = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
@@ -38,8 +39,12 @@ def clean(data):
         marker = data[found.start() + 1]
         position = found.start() + 2
         if marker == 0xD9:
-            # Anything after the first image is left behind: extra MPO pictures, motion photo videos
-            return b"".join(out) + b"\xff\xd9"
+            # Anything after the first image is left behind (extra MPO pictures),
+            # except a Motion Photo video, which is put back behind a rebuilt
+            # container description so the photo stays a Motion Photo.
+            still = b"".join(out) + b"\xff\xd9"
+            video = extract_motion(data)
+            return attach_motion(still, video) if video is not None else still
         if marker == 0x01:
             continue
         length = struct.unpack_from(">H", data, position)[0]
