@@ -1,5 +1,5 @@
 # Pinned so builds are repeatable. Dependabot opens PRs for new versions.
-FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 # Stage 1: build the web app. Only its output, fussel/web_dist, is used later.
 FROM alpine:3.25 AS web
