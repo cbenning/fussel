@@ -10,7 +10,7 @@ from rich import print
 from rich.markup import escape
 
 from .facecrop import calculate_face_crop_dimensions
-from .metadata import is_valid_face_area, iter_xmp_packets, parse_xmp_soup, region_field
+from .metadata import is_valid_face_area, iter_xmp_packets, parse_xmp_soup, reading_metadata, region_field
 from .singleton import Singleton
 from .util import extract_extension, find_unique_slug, quote_url
 
@@ -173,14 +173,12 @@ class People(Singleton):
 
         with Image.open(photo_path) as im:
             for packet in iter_xmp_packets(im):
-                try:
+                # A bad packet must not prevent reading the remaining face tags.
+                with reading_metadata(photo_path, "XMP face tags"):
                     for face in _faces_in_packet(packet, photo_path):
                         face_key = (face.name, face.geometry.x, face.geometry.y)
                         if face_key not in seen_faces:
                             seen_faces.add(face_key)
                             faces.append(face)
-                except Exception:
-                    # One bad packet must not break face detection for the photo
-                    continue
 
         return faces

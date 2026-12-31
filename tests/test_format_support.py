@@ -13,6 +13,7 @@ from PIL.PngImagePlugin import PngInfo
 
 from fussel.generator import photo as photo_module
 from fussel.generator.config import Config
+from fussel.generator.metadata import parse_xmp_soup
 from fussel.generator.people import People
 from fussel.generator.photo import Photo
 
@@ -179,7 +180,25 @@ DATE_XMP = (
 )
 
 
+def assert_metadata_warning(capsys, filename, detail):
+    # Rich may wrap a long temporary path in the middle of the filename.
+    out = capsys.readouterr().out.replace("\n", "")
+    assert filename in out
+    assert detail in out
+
+
 class TestFaceTags:
+    def test_unexpected_face_error_is_reported_and_next_packet_is_read(self, tmp_path, mocker, capsys):
+        path = save_image(tmp_path / "faces.jpg")
+        mocker.patch("fussel.generator.people.iter_xmp_packets", return_value=["bad", FACE_XMP.decode()])
+        mocker.patch(
+            "fussel.generator.people.parse_xmp_soup",
+            side_effect=[RuntimeError("parser failed"), parse_xmp_soup(FACE_XMP)],
+        )
+
+        assert [face.name for face in People.instance().extract_faces(path)] == ["Jane"]
+        assert_metadata_warning(capsys, "faces.jpg", "RuntimeError")
+
     @pytest.mark.parametrize("ext", XMP_FORMATS)
     def test_face_tags_are_read_from_xmp(self, tmp_path, ext):
         path = save_with_xmp(tmp_path / f"face{ext}", FACE_XMP)
@@ -319,6 +338,37 @@ class TestExifAndDate:
 
         assert Photo._extract_date(path) == EXIF_DATE_ISO
 
+    def test_unreadable_exif_is_skipped_quietly(self, tmp_path, mocker, capsys):
+        path = save_with_xmp(tmp_path / "date.jpg", DATE_XMP)
+        with Image.open(path) as im:
+            mocker.patch.object(im, "getexif", side_effect=OSError("broken EXIF"))
+            assert Photo._extract_date(path, im) == EXIF_DATE_ISO
+            assert Photo._extract_exif(path, im) == {}
+
+        assert capsys.readouterr().out == ""
+
+    def test_unexpected_exif_date_error_is_reported_and_xmp_is_used(self, tmp_path, mocker, capsys):
+        path = save_with_xmp(tmp_path / "date.jpg", DATE_XMP)
+        with Image.open(path) as im:
+            mocker.patch.object(im, "getexif", side_effect=RuntimeError("bad [/tag]"))
+            assert Photo._extract_date(path, im) == EXIF_DATE_ISO
+
+        assert_metadata_warning(capsys, "date.jpg", "[/tag]")
+
+    def test_unexpected_xmp_error_is_reported_and_mtime_is_used(self, tmp_path, mocker, capsys):
+        path = save_with_xmp(tmp_path / "xmp.jpg", DATE_XMP)
+        mocker.patch.object(photo_module, "parse_xmp", side_effect=RuntimeError("parser failed"))
+
+        assert Photo._extract_date(path) == datetime.fromtimestamp(os.path.getmtime(path)).isoformat()
+        assert_metadata_warning(capsys, "xmp.jpg", "RuntimeError")
+
+    def test_unexpected_shot_error_is_reported_and_camera_info_is_kept(self, tmp_path, mocker, capsys):
+        path = save_image(tmp_path / "[red]shot.jpg", exif=make_camera_exif())
+        mocker.patch.object(photo_module, "shot_info", side_effect=AttributeError("unknown tag"))
+
+        assert Photo._extract_exif(path)["camera"] == {"make": "TestMake"}
+        assert_metadata_warning(capsys, "[red]shot.jpg", "AttributeError")
+
     @pytest.mark.parametrize("ext", EXIF_FORMATS)
     def test_shot_settings_are_read_from_exif_sub_ifd(self, tmp_path, ext):
         path = save_image(tmp_path / f"img{ext}", exif=make_camera_exif())
@@ -376,7 +426,7 @@ class TestExifAndDate:
 
     @pytest.mark.parametrize("ext", EXIF_FORMATS)
     def test_every_exif_field_is_extracted(self, tmp_path, ext):
-        """Guards the EXIF tag names: a wrong one is swallowed by the broad except and just drops the field."""
+        """Guard the EXIF tag names so a wrong one cannot silently drop a field."""
         exif = Image.Exif()
         exif[271] = "Make"
         exif[272] = "Model"
@@ -435,11 +485,13 @@ class TestExifAndDate:
         assert Photo._extract_exif(path)["gps"] == {"altitude": f"25m {expected} sea level"}
 
     @pytest.mark.parametrize("ext", ALL_FORMATS)
-    def test_without_exif_falls_back_to_mtime(self, tmp_path, ext):
+    def test_without_exif_falls_back_to_mtime(self, tmp_path, ext, capsys):
         path = save_image(tmp_path / f"img{ext}")
 
         assert Photo._extract_date(path) == datetime.fromtimestamp(os.path.getmtime(path)).isoformat()
         assert Photo._extract_exif(path) == {}
+        assert People.instance().extract_faces(path) == []
+        assert capsys.readouterr().out == ""
 
 
 class TestExifOrientation:

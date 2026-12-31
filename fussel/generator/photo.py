@@ -23,6 +23,7 @@ from .metadata import (
     iter_xmp_packets,
     parse_xmp,
     parse_xmp_date,
+    reading_metadata,
     rights_info,
     shot_info,
 )
@@ -69,24 +70,20 @@ class Photo:
         """
         date_str = None
 
-        try:
+        with reading_metadata(photo, "capture date"):
             with nullcontext(image) if image is not None else Image.open(photo) as im:
-                date_str = cls._exif_date(im) or cls._xmp_date(im)
-        except Exception:
-            pass
+                date_str = cls._exif_date(im, photo) or cls._xmp_date(im, photo)
 
         if not date_str:
-            try:
+            with reading_metadata(photo, "modification time"):
                 date_str = datetime.fromtimestamp(os.path.getmtime(photo)).isoformat()
-            except Exception:
-                pass
 
         return date_str
 
     @staticmethod
-    def _exif_date(im):
+    def _exif_date(im, photo):
         """Return the capture date from EXIF (base IFD plus Exif sub-IFD), or None."""
-        try:
+        with reading_metadata(photo, "EXIF date"):
             base_exif = im.getexif()
             if not base_exif:
                 return None
@@ -98,14 +95,12 @@ class Photo:
                         return datetime.strptime(value, "%Y:%m:%d %H:%M:%S").isoformat()
                     except (ValueError, TypeError):
                         continue
-        except Exception:
-            pass
         return None
 
     @staticmethod
-    def _xmp_date(im):
+    def _xmp_date(im, photo):
         """Return the capture date from embedded XMP, or None."""
-        try:
+        with reading_metadata(photo, "XMP date"):
             for packet in iter_xmp_packets(im):
                 for desc in parse_xmp(packet):
                     # html.parser lowercases attribute names, so compare case-insensitively
@@ -115,8 +110,6 @@ class Photo:
                         date_str = parse_xmp_date(value) if value else None
                         if date_str:
                             return date_str
-        except Exception:
-            pass
         return None
 
     @classmethod
@@ -124,7 +117,7 @@ class Photo:
         """Extract camera and shot metadata from a photo's EXIF data. image is the same file already open."""
         result = {}
 
-        try:
+        with reading_metadata(photo, "EXIF"):
             with nullcontext(image) if image is not None else Image.open(photo) as im:
                 if not hasattr(im, "getexif"):
                     return result
@@ -146,9 +139,6 @@ class Photo:
                 gps = gps_info(base_exif)
                 if gps:
                     result["gps"] = gps
-        except Exception:
-            pass
-
         return result
 
     @classmethod
