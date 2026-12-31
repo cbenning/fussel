@@ -1,14 +1,17 @@
 """Read photo metadata: EXIF tags, GPS location and XMP packets.
 
-Pure helpers with no dependence on the gallery state. The generator turns what they return into
+Helpers with no dependence on the gallery state. The generator turns what they return into
 `Photo` fields and face tags.
 """
 
 import math
+from contextlib import contextmanager
 from datetime import datetime
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, FeatureNotFound, ParserRejectedMarkup
 from PIL.ExifTags import GPS, IFD, Base
+from rich import print
+from rich.markup import escape
 
 # DateTimeOriginal, DateTimeDigitized, DateTime, in order of preference
 EXIF_DATE_TAGS = (Base.DateTimeOriginal, Base.DateTimeDigitized, Base.DateTime)
@@ -73,6 +76,20 @@ CAMERA_FIELDS = (
 RIGHTS_FIELDS = ((Base.Artist, "artist"), (Base.Copyright, "copyright"))
 
 
+@contextmanager
+def reading_metadata(photo, section):
+    """Skip missing or malformed metadata quietly, but report unexpected failures without losing the photo."""
+    try:
+        yield
+    except (ValueError, TypeError, KeyError, OSError, OverflowError, ParserRejectedMarkup):
+        pass
+    except Exception as exc:
+        print(
+            f"[yellow]Could not read {section}[/yellow] from [magenta]{escape(str(photo))}[/magenta]: "
+            f"[red]{type(exc).__name__}: {escape(str(exc))}[/red]"
+        )
+
+
 def iter_xmp_packets(im):
     """Yield each XMP packet embedded in an open image, as a str.
 
@@ -115,7 +132,7 @@ def parse_xmp_soup(packet):
     """Parse an XMP packet into a BeautifulSoup tree."""
     try:
         soup = BeautifulSoup(packet, "xml")
-    except Exception:
+    except (FeatureNotFound, ParserRejectedMarkup):
         # lxml is not a dependency, so this is the usual path
         import warnings
 
@@ -183,7 +200,7 @@ def _exif_number(value):
     """A tag value as a float, or None when it is missing or not a number."""
     try:
         return float(value)
-    except Exception:
+    except (ValueError, TypeError, OverflowError, ZeroDivisionError):
         return None
 
 
@@ -294,9 +311,9 @@ def gps_info(base_exif):
                 # GPSAltitudeRef is a BYTE: Pillow returns b"\x00" or b"\x01", both truthy
                 below = alt_ref in (1, b"\x01")
                 gps["altitude"] = f"{float(alt):.0f}m {'below' if below else 'above'} sea level"
-            except Exception:
+            except (ValueError, TypeError, OverflowError, ZeroDivisionError):
                 pass
-    except Exception:
+    except (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, ZeroDivisionError):
         return {}
     return gps
 
