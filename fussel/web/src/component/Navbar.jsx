@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { site_data } from '../gallery.js';
 import logo from '../images/animal-track-transparent-2.png';
 import Icon from './Icon';
@@ -13,12 +13,12 @@ const navLinkClass = (active) =>
       : 'text-base-content/75 hover:text-base-content hover:bg-base-content/5'
   ].join(' ');
 
-const scrollToTop = () => {
-  window.scrollTo(0, 0);
-};
+// Link state that marks a navigation as coming from the navbar
+const FROM_NAVBAR = { fromNavbar: true };
 
 export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const themeConfig = getThemeConfig(site_data);
   const showThemeToggle = themeConfig.allowToggle && themeConfig.light !== themeConfig.dark;
   const [mode, setMode] = useState(() => resolveMode(site_data));
@@ -28,6 +28,14 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
     setMode(appliedMode);
     return subscribeSystemTheme(site_data, ({ mode: nextMode }) => setMode(nextMode));
   }, []);
+
+  // The navbar is sticky, so its links can be clicked from deep in a page. Scroll once the new page
+  // is shown: the browser has then saved the old page's position, which Back and Forward (POP) restore.
+  useLayoutEffect(() => {
+    if (location.state?.fromNavbar && navigationType !== 'POP') {
+      window.scrollTo(0, 0);
+    }
+  }, [location, navigationType]);
 
   const handleToggleTheme = () => {
     const { mode: nextMode } = toggleTheme(site_data, mode);
@@ -49,7 +57,7 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-5">
             <Link
               to="/"
-              onClick={scrollToTop}
+              state={FROM_NAVBAR}
               aria-label={siteTitle}
               className="flex min-w-0 shrink items-center gap-2.5 text-base font-bold tracking-tight text-base-content transition-opacity hover:opacity-80"
             >
@@ -63,7 +71,7 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
                   <NavLink
                     className={({ isActive }) => navLinkClass(isActive || albumsIsHome)}
                     to="/collections/albums"
-                    onClick={scrollToTop}
+                    state={FROM_NAVBAR}
                   >
                     <span className="hidden sm:inline-flex">
                       <Icon name="book" />
@@ -75,7 +83,7 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
                   <NavLink
                     className={({ isActive }) => navLinkClass(isActive)}
                     to="/collections/photos"
-                    onClick={scrollToTop}
+                    state={FROM_NAVBAR}
                   >
                     <span className="hidden sm:inline-flex">
                       <Icon name="images" />
@@ -87,7 +95,7 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
                   <NavLink
                     className={({ isActive }) => navLinkClass(isActive || peopleIsHome)}
                     to="/collections/people"
-                    onClick={scrollToTop}
+                    state={FROM_NAVBAR}
                   >
                     <span className="hidden sm:inline-flex">
                       <Icon name="user-friends" />

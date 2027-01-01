@@ -1,8 +1,8 @@
 /**
  * Tests for Navbar component
  */
-import { fireEvent, render, screen } from '@testing-library/react';
-import { HashRouter } from 'react-router';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { HashRouter, Link, useLocation } from 'react-router';
 import Navbar from './Navbar';
 
 describe('Navbar', () => {
@@ -93,16 +93,63 @@ describe('Navbar', () => {
     expect(screen.getByText('Photos').closest('a')).not.toHaveClass('active');
   });
 
-  it('scrolls to the top when a navbar link is clicked', () => {
-    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    render(
-      <HashRouter>
-        <Navbar hasAlbums={true} hasPhotos={true} hasPeople={true} />
-      </HashRouter>
-    );
+  describe('scroll position', () => {
+    // The page shown each time the navbar scrolled to the top
+    let scrolledOn;
 
-    fireEvent.click(screen.getByText('Albums'));
-    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
-    scrollSpy.mockRestore();
+    function Pages() {
+      const { pathname } = useLocation();
+      return (
+        <>
+          <Navbar hasAlbums={true} hasPhotos={true} hasPeople={true} />
+          <Link to="/collections/photos/trip/one">Open photo</Link>
+          <div data-testid="page">{pathname}</div>
+        </>
+      );
+    }
+
+    beforeEach(() => {
+      window.location.hash = '#/collections/photos';
+      scrolledOn = [];
+      vi.spyOn(window, 'scrollTo').mockImplementation((x, y) => {
+        scrolledOn.push([screen.getByTestId('page').textContent, x, y]);
+      });
+      render(
+        <HashRouter>
+          <Pages />
+        </HashRouter>
+      );
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('goes to the top of the new page, after leaving the old one', () => {
+      fireEvent.click(screen.getByText('Albums'));
+      expect(scrolledOn).toEqual([['/collections/albums', 0, 0]]);
+    });
+
+    it('goes to the top when the link of the current page is clicked', () => {
+      fireEvent.click(screen.getByText('Photos'));
+      expect(scrolledOn).toEqual([['/collections/photos', 0, 0]]);
+    });
+
+    it('is left to the browser on Back and Forward', async () => {
+      fireEvent.click(screen.getByText('Albums'));
+      scrolledOn = [];
+
+      window.history.back();
+      await waitFor(() => expect(screen.getByTestId('page')).toHaveTextContent('/collections/photos'));
+      window.history.forward();
+      await waitFor(() => expect(screen.getByTestId('page')).toHaveTextContent('/collections/albums'));
+      expect(scrolledOn).toEqual([]);
+    });
+
+    it('does not change when a link outside the navbar is followed', () => {
+      fireEvent.click(screen.getByText('Open photo'));
+      expect(screen.getByTestId('page')).toHaveTextContent('/collections/photos/trip/one');
+      expect(scrolledOn).toEqual([]);
+    });
   });
 });
