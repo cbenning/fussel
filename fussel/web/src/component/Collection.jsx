@@ -277,7 +277,7 @@ class Collection extends Component {
                       <Icon name={this.iconName(collectionType)} className="fa-lg" />
                     </span>
                     <Link
-                      className="text-lg font-medium text-base-content/70 transition-colors hover:text-base-content"
+                      className="text-lg font-medium text-base-content/85 transition-colors hover:text-base-content"
                       to={`/collections/${collectionType}`}
                     >
                       {this.title(collectionType)}
@@ -319,7 +319,7 @@ class Collection extends Component {
           {isPhotos && displayPhotos.length === 0 && this.state.selectedPeople.length > 0 ? (
             <div className="rounded-box border border-dashed border-base-300 bg-base-100/70 px-6 py-14 text-center">
               <p className="text-base font-semibold text-base-content">No photos match all selected people</p>
-              <p className="mt-1 text-sm text-base-content/60">
+              <p className="mt-1 text-sm text-base-content/85">
                 Try removing a person from the filter to see more photos.
               </p>
               <button
@@ -333,7 +333,7 @@ class Collection extends Component {
           ) : displayPhotos.length === 0 ? (
             <div className="rounded-box border border-dashed border-base-300 bg-base-100/70 px-6 py-14 text-center">
               <p className="text-base font-semibold text-base-content">No photos here yet</p>
-              <p className="mt-1 text-sm text-base-content/60">
+              <p className="mt-1 text-sm text-base-content/85">
                 Add photos and regenerate the gallery to populate this collection.
               </p>
             </div>

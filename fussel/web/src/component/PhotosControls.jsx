@@ -45,7 +45,7 @@ export default function PhotosControls({
                 key={slug}
                 type="button"
                 onClick={() => onTogglePerson(slug)}
-                className="badge badge-primary badge-soft gap-1.5 py-3 pl-1.5 pr-2.5 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
+                className="badge border-primary/30 bg-primary/10 text-base-content gap-1.5 py-3 pl-1.5 pr-2.5 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
                 title={`Remove ${name} filter`}
               >
                 {person?.src && (
@@ -55,7 +55,7 @@ export default function PhotosControls({
               </button>
             );
           })}
-          <button type="button" className="btn btn-ghost btn-xs text-base-content/70" onClick={onClearPeople}>
+          <button type="button" className="btn btn-ghost btn-xs text-base-content/85" onClick={onClearPeople}>
             Clear filter
           </button>
         </div>

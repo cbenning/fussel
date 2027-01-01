@@ -90,7 +90,7 @@ export default function PeopleFilter({ people, selected, onToggle }) {
           </div>
           <div className="max-h-60 overflow-y-auto py-1">
             {results.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-base-content/60">No matching people</div>
+              <div className="px-3 py-2 text-xs text-base-content/85">No matching people</div>
             ) : (
               results.map(({ slug, name, src }) => {
                 const isSelected = selected.includes(slug);

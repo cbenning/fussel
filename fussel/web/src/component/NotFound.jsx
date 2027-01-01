@@ -9,7 +9,7 @@ class NotFound extends Component {
         <div className="card w-full max-w-md border border-base-300 bg-base-100 shadow-sm">
           <div className="card-body items-center text-center">
             <div className="message text-2xl font-bold text-base-content">Not Found</div>
-            <p className="text-sm text-base-content/70">
+            <p className="text-sm text-base-content/85">
               The album, person, or photo you are looking for could not be found.
             </p>
             <div className="card-actions mt-3">

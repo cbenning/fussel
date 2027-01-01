@@ -10,7 +10,7 @@ const navLinkClass = (active) =>
     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap sm:px-3 sm:text-sm',
     active
       ? 'bg-primary text-primary-content shadow-xs active'
-      : 'text-base-content/75 hover:text-base-content hover:bg-base-content/5'
+      : 'text-base-content/85 hover:text-base-content hover:bg-base-content/5'
   ].join(' ');
 
 // Link state that marks a navigation as coming from the navbar
@@ -125,7 +125,7 @@ export default function Navbar({ hasAlbums, hasPhotos, hasPeople }) {
         <Outlet />
       </main>
 
-      <footer className="mt-auto border-t border-base-300/70 bg-base-200/60 px-6 py-6 text-center text-sm text-base-content/70">
+      <footer className="mt-auto border-t border-base-300/70 bg-base-200/60 px-6 py-6 text-center text-sm text-base-content/85">
         <p>
           Powered by{' '}
           <a

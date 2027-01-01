@@ -28,7 +28,7 @@ class Collections extends Component {
           <h2 className="card-title line-clamp-2 text-base font-semibold text-base-content group-hover:text-primary transition-colors">
             {subject.name}
           </h2>
-          <p className="text-xs font-medium tabular-nums text-base-content/60">{this.photoCountLabel(count)}</p>
+          <p className="text-xs font-medium tabular-nums text-base-content/85">{this.photoCountLabel(count)}</p>
         </div>
       </Link>
     );
@@ -55,7 +55,7 @@ class Collections extends Component {
         <p className="line-clamp-2 text-sm font-semibold text-base-content group-hover:text-primary transition-colors">
           {subject.name}
         </p>
-        <p className="mt-0.5 text-xs tabular-nums text-base-content/60">{this.photoCountLabel(count)}</p>
+        <p className="mt-0.5 text-xs tabular-nums text-base-content/85">{this.photoCountLabel(count)}</p>
       </Link>
     );
   };
@@ -66,7 +66,7 @@ class Collections extends Component {
       return (
         <div className="rounded-box border border-dashed border-base-300 bg-base-100/60 px-6 py-14 text-center">
           <p className="text-base font-semibold text-base-content">No {this.title(collectionType).toLowerCase()} yet</p>
-          <p className="mt-1 text-sm text-base-content/60">
+          <p className="mt-1 text-sm text-base-content/85">
             Add photos and regenerate the gallery to populate this view.
           </p>
         </div>
