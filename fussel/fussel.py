@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import shutil
+import stat
 import sys
 from importlib import resources
 
@@ -31,6 +32,10 @@ def inject_theme_config(index_html_path, config):
             "allowToggle": config.theme_allow_toggle,
         }
     )
+    # shutil.copytree preserves mode bits from web_dist (which may be read-only in packaged installs)
+    mode = os.stat(index_html_path).st_mode
+    if not (mode & stat.S_IWUSR):
+        os.chmod(index_html_path, mode | stat.S_IWUSR)
     with open(index_html_path, "w", encoding="utf-8") as f:
         f.write(html.replace(THEME_PLACEHOLDER, theme_json, 1))
 

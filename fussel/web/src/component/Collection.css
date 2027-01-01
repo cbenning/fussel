@@ -249,6 +249,11 @@
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
   border-left: 5px solid var(--color-base-300);
+  transition: border-left-color 0.15s ease;
+}
+
+.timeline-label:hover::after {
+  border-left-color: var(--color-primary);
 }
 
 @media (max-width: 768px) {

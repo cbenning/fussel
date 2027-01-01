@@ -220,16 +220,15 @@ class Collection extends Component {
   }
 
   getHeaderHeight = () => {
-    let height = 0;
+    const outerHeight = (el) => {
+      if (!el) return 0;
+      const mb = parseFloat(window.getComputedStyle(el).marginBottom) || 0;
+      return el.getBoundingClientRect().height + mb;
+    };
     const header = this.headerRef?.current;
-    if (header) {
-      height += header.getBoundingClientRect().height;
-    }
-    const controls = this.controlsRef?.current || document.querySelector('.photos-controls');
-    if (controls) {
-      height += controls.getBoundingClientRect().height + 20;
-    }
-    return height;
+    const controls =
+      this.controlsRef?.current?.querySelector('.photos-controls') || document.querySelector('.photos-controls');
+    return outerHeight(header) + outerHeight(controls);
   };
 
   // Measure the header after commit and on resize, not during render

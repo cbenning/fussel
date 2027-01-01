@@ -488,7 +488,7 @@ export default class PhotoViewer extends Component {
                 className="modal-info-button inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/15 text-xs font-semibold tabular-nums text-white transition-all hover:border-white/35 hover:bg-white/25 cursor-pointer sm:h-9 sm:w-auto sm:px-3"
                 onClick={this.handleResetZoom}
                 title="Reset zoom (Escape)"
-                aria-label="Reset zoom"
+                aria-label={`Reset zoom (${Math.round(this.state.zoomLevel * 100)}%)`}
               >
                 <Icon name="compress" />
                 <span className="hidden sm:inline">{Math.round(this.state.zoomLevel * 100)}%</span>

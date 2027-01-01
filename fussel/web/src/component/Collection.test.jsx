@@ -316,6 +316,31 @@ describe('Collection', () => {
 
     expect(screen.getByText('Not Found')).toBeInTheDocument();
   });
+
+  it('should render empty state when a collection has no photos', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'people', collection: 'john-doe' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('No photos here yet')).toBeInTheDocument();
+  });
+
+  it('should render empty-filter state and clear filter when no photos match selected people', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'photos' }} />
+      </HashRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Select people/ }));
+    fireEvent.click(screen.getByText('John Doe'));
+
+    expect(screen.getByText('No photos match all selected people')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filter' })[0]);
+    expect(screen.queryByText('No photos match all selected people')).not.toBeInTheDocument();
+  });
 });
 
 // Tracks live listeners per target the way the DOM dedupes them

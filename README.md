@@ -16,7 +16,7 @@
 - 🔍 **Zoom & Pan** - Pinch/scroll to zoom and drag to pan photos in the viewer
 - 🎨 **Watermarking** - Add watermarks to protect your photos
 - 📱 **Mobile Friendly** - Responsive design that works on all devices
-- 🎨 **Themes & Dark Mode** - 8 curated themes with automatic OS light/dark detection and a navbar toggle
+- 🌗 **Themes & Dark Mode** - 8 curated themes with automatic OS light/dark detection and a navbar toggle
 - 🔄 **Upright photos** - Resized copies are rotated by the photo's EXIF orientation
 - 🔗 **Clean URLs** - Predictable slug-based URLs for easy sharing
 - ⚡ **Fast Generation** - Parallel processing for quick builds

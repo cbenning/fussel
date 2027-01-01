@@ -3,6 +3,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HashRouter, Link, useLocation } from 'react-router';
+import { site_data } from '../gallery.js';
 import Navbar from './Navbar';
 
 describe('Navbar', () => {
@@ -79,6 +80,30 @@ describe('Navbar', () => {
     const initialTheme = document.documentElement.getAttribute('data-theme');
     fireEvent.click(toggle);
     expect(document.documentElement.getAttribute('data-theme')).not.toBe(initialTheme);
+  });
+
+  it('hides the theme toggle when allow_toggle is false or light and dark themes match', () => {
+    const prevTheme = site_data.theme;
+    try {
+      site_data.theme = { light: 'light', dark: 'dark', default: 'auto', allow_toggle: false };
+      const { unmount } = render(
+        <HashRouter>
+          <Navbar hasAlbums={true} />
+        </HashRouter>
+      );
+      expect(screen.queryByRole('button', { name: /Switch to (dark|light) theme/ })).toBeNull();
+      unmount();
+
+      site_data.theme = { light: 'coffee', dark: 'coffee', default: 'auto', allow_toggle: true };
+      render(
+        <HashRouter>
+          <Navbar hasAlbums={true} />
+        </HashRouter>
+      );
+      expect(screen.queryByRole('button', { name: /Switch to (dark|light) theme/ })).toBeNull();
+    } finally {
+      site_data.theme = prevTheme;
+    }
   });
 
   it('highlights the home section tab when at root route', () => {

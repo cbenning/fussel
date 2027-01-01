@@ -39,8 +39,8 @@ function InfoRow({ label, children, as: Tag = 'p' }) {
   if (!children) return null;
   return (
     <Tag className="photo-info-item flex items-start gap-2 text-xs leading-relaxed">
-      <span className="photo-info-label w-20 shrink-0 font-semibold text-white/60">{label}:</span>
-      <span className="photo-info-value min-w-0 break-words tabular-nums text-white/90">{children}</span>
+      <span className="photo-info-label w-20 shrink-0 font-semibold text-white/75">{label}:</span>
+      <span className="photo-info-value min-w-0 break-words tabular-nums text-white/95">{children}</span>
     </Tag>
   );
 }
@@ -48,7 +48,7 @@ function InfoRow({ label, children, as: Tag = 'p' }) {
 function Section({ title, children }) {
   return (
     <div className="photo-info-section border-b border-white/10 px-4 py-3 last:border-b-0">
-      <h4 className="photo-info-section-heading mb-2 text-[10px] font-bold uppercase tracking-wider text-white/45">
+      <h4 className="photo-info-section-heading mb-2 text-[10px] font-bold uppercase tracking-wider text-white/65">
         {title}
       </h4>
       <div className="flex flex-col gap-1.5">{children}</div>
@@ -95,17 +95,20 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
   const shot = exif.shot || {};
   const album = site_data.albums_enabled && photo.albumSlug && albums_data?.[photo.albumSlug];
 
-  const shotBadges = [shot.focal_length, shot.aperture, shot.exposure, shot.iso ? `ISO ${shot.iso}` : null].filter(
-    Boolean
-  );
+  const shotBadges = [
+    ['focal_length', shot.focal_length],
+    ['aperture', shot.aperture],
+    ['exposure', shot.exposure],
+    ['iso', shot.iso ? `ISO ${shot.iso}` : null]
+  ].filter(([, value]) => Boolean(value));
 
   return (
     <aside className="photo-info-panel max-h-[45vh] w-full shrink-0 overflow-y-auto rounded-t-2xl border-t border-white/15 bg-neutral-950/95 text-white backdrop-blur-md md:max-h-none md:h-full md:w-72 md:rounded-none md:border-l md:border-t-0">
       <div className="photo-info-panel-header sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-neutral-950/95 px-4 py-3">
-        <span className="photo-info-panel-title text-xs font-bold uppercase tracking-wider text-white/70">Info</span>
+        <span className="photo-info-panel-title text-xs font-bold uppercase tracking-wider text-white/80">Info</span>
         <button
           type="button"
-          className="photo-info-panel-close inline-flex h-6 w-6 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+          className="photo-info-panel-close inline-flex h-6 w-6 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
           onClick={onClose}
           title="Close info panel"
           aria-label="Close info panel"
@@ -116,10 +119,10 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
 
       {shotBadges.length > 0 && (
         <div className="photo-info-pills flex flex-wrap gap-1.5 border-b border-white/10 px-4 py-3">
-          {shotBadges.map((pill) => (
+          {shotBadges.map(([field, pill]) => (
             <span
-              key={pill}
-              className="rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white/90"
+              key={field}
+              className="rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white/95"
             >
               {pill}
             </span>
