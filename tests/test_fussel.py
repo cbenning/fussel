@@ -157,6 +157,31 @@ class TestMain:
     @patch("fussel.fussel.SiteGenerator")
     @patch("fussel.fussel.Config")
     @patch("fussel.fussel.YamlConfig")
+    def test_main_injects_theme_config_into_index_html(
+        self, mock_yaml_config_class, mock_config_class, mock_site_generator_class, tmp_path
+    ):
+        """The theme settings are written into the copied index.html so the first paint uses them."""
+        web_dist = tmp_path / "web_dist"
+        web_dist.mkdir()
+        (web_dist / "index.html").write_text("<script>var siteCfg = '__FUSSEL_THEME__';</script>")
+        output = tmp_path / "site"
+        cfg = mock_config_class.instance.return_value
+        cfg.output_path = str(output)
+        cfg.theme_light = "nord"
+        cfg.theme_dark = "dracula"
+        cfg.theme_default = "dark"
+        cfg.theme_allow_toggle = False
+
+        with patch("fussel.fussel.web_dist_dir", return_value=str(web_dist)):
+            main(["--config", "my.yml"])
+
+        rendered = (output / "index.html").read_text()
+        assert "__FUSSEL_THEME__" not in rendered
+        assert '{"light": "nord", "dark": "dracula", "default": "dark", "allowToggle": false}' in rendered
+
+    @patch("fussel.fussel.SiteGenerator")
+    @patch("fussel.fussel.Config")
+    @patch("fussel.fussel.YamlConfig")
     def test_main_web_app_not_built(
         self, mock_yaml_config_class, mock_config_class, mock_site_generator_class, tmp_path
     ):

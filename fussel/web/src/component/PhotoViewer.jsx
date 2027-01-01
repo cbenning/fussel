@@ -16,7 +16,7 @@ Modal.setAppElement('#app');
 
 const toolbarBtnClass = (active = false) =>
   [
-    'inline-flex h-9 w-9 items-center justify-center rounded-full border text-sm text-white transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100',
+    'inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border text-sm text-white transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100',
     active
       ? 'border-white/50 bg-white/25'
       : 'border-white/15 bg-white/10 hover:border-white/30 hover:bg-white/20 hover:scale-105'
@@ -451,9 +451,9 @@ export default class PhotoViewer extends Component {
           }
         }}
       >
-        <div className="modal-info-bar flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/80 px-4 backdrop-blur-md">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="photo-counter shrink-0 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tabular-nums text-white">
+        <div className="modal-info-bar flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-white/10 bg-black/80 px-2.5 py-2 backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <span className="photo-counter shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white sm:px-3 sm:py-1">
               {currentIndex + 1} / {totalPhotos}
             </span>
             {currentPhoto?.name && (
@@ -461,7 +461,7 @@ export default class PhotoViewer extends Component {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
               className={`modal-info-button ${toolbarBtnClass()}`}
@@ -485,13 +485,13 @@ export default class PhotoViewer extends Component {
             {this.state.zoomLevel > 1.0 && (
               <button
                 type="button"
-                className="modal-info-button inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 text-xs font-semibold tabular-nums text-white transition-all hover:border-white/35 hover:bg-white/25 cursor-pointer"
+                className="modal-info-button inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/15 text-xs font-semibold tabular-nums text-white transition-all hover:border-white/35 hover:bg-white/25 cursor-pointer sm:h-9 sm:w-auto sm:px-3"
                 onClick={this.handleResetZoom}
                 title="Reset zoom (Escape)"
                 aria-label="Reset zoom"
               >
                 <Icon name="compress" />
-                <span>{Math.round(this.state.zoomLevel * 100)}%</span>
+                <span className="hidden sm:inline">{Math.round(this.state.zoomLevel * 100)}%</span>
               </button>
             )}
             {currentPhoto?.faces && currentPhoto.faces.length > 0 && (

@@ -7,8 +7,12 @@
             (function () {
                 try {
                     var valid = ['light', 'dark', 'dim', 'nord', 'silk', 'coffee', 'lofi', 'dracula'];
-                    var rawCfg = localStorage.getItem('fussel_theme_config');
-                    var cfg = rawCfg ? JSON.parse(rawCfg) : {};
+                    var darkSet = { dark: 1, dim: 1, coffee: 1, dracula: 1 };
+                    var siteCfg = '__FUSSEL_THEME__';
+                    var cfg =
+                        typeof siteCfg === 'object' && siteCfg
+                            ? siteCfg
+                            : JSON.parse(localStorage.getItem('fussel_theme_config') || '{}');
                     var lightTheme = valid.indexOf(cfg.light) !== -1 ? cfg.light : 'light';
                     var darkTheme = valid.indexOf(cfg.dark) !== -1 ? cfg.dark : 'dark';
                     var allowToggle = cfg.allowToggle !== false;
@@ -20,7 +24,9 @@
                                 ? 'dark'
                                 : 'light';
                     }
-                    document.documentElement.setAttribute('data-theme', mode === 'dark' ? darkTheme : lightTheme);
+                    var themeName = mode === 'dark' ? darkTheme : lightTheme;
+                    document.documentElement.setAttribute('data-theme', themeName);
+                    document.documentElement.style.colorScheme = darkSet[themeName] ? 'dark' : 'light';
                 } catch (e) {}
             })();
         </script>

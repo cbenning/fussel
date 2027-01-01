@@ -92,4 +92,17 @@ describe('Navbar', () => {
     expect(screen.getByText('Albums').closest('a')).toHaveClass('active');
     expect(screen.getByText('Photos').closest('a')).not.toHaveClass('active');
   });
+
+  it('scrolls to the top when a navbar link is clicked', () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(
+      <HashRouter>
+        <Navbar hasAlbums={true} hasPhotos={true} hasPeople={true} />
+      </HashRouter>
+    );
+
+    fireEvent.click(screen.getByText('Albums'));
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+    scrollSpy.mockRestore();
+  });
 });
