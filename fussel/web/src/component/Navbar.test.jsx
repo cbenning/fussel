@@ -1,7 +1,7 @@
 /**
  * Tests for Navbar component
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 import Navbar from './Navbar';
 
@@ -63,5 +63,33 @@ describe('Navbar', () => {
     // Outlet renders child routes, so we just verify the structure
     const nav = container.querySelector('nav');
     expect(nav).toBeInTheDocument();
+  });
+
+  it('toggles between light and dark theme', () => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+
+    render(
+      <HashRouter>
+        <Navbar hasAlbums={true} />
+      </HashRouter>
+    );
+
+    const toggle = screen.getByRole('button', { name: /Switch to (dark|light) theme/ });
+    const initialTheme = document.documentElement.getAttribute('data-theme');
+    fireEvent.click(toggle);
+    expect(document.documentElement.getAttribute('data-theme')).not.toBe(initialTheme);
+  });
+
+  it('highlights the home section tab when at root route', () => {
+    window.location.hash = '#/';
+    render(
+      <HashRouter>
+        <Navbar hasAlbums={true} hasPhotos={true} hasPeople={true} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('Albums').closest('a')).toHaveClass('active');
+    expect(screen.getByText('Photos').closest('a')).not.toHaveClass('active');
   });
 });

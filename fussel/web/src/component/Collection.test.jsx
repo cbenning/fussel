@@ -49,7 +49,13 @@ vi.mock('../gallery.js', () => ({
       }))
     }
   },
-  people_data: {},
+  people_data: {
+    'john-doe': {
+      name: 'John Doe',
+      slug: 'john-doe',
+      photos: []
+    }
+  },
   photos_data: [],
   site_data: { allow_download: true }
 }));
@@ -300,6 +306,16 @@ describe('Collection', () => {
     const peopleLink = screen.getByText('People');
     expect(peopleLink.closest('a')).toHaveAttribute('href', '#/collections/people');
   });
+
+  it('should render Not Found for an unknown album slug', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'does-not-exist' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('Not Found')).toBeInTheDocument();
+  });
 });
 
 // Tracks live listeners per target the way the DOM dedupes them
@@ -402,8 +418,8 @@ describe('Collection viewer slides', () => {
     const slugs = Array.from(modal.querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
     expect(slugs).toEqual(['photo-99', 'photo-100', 'photo-101']);
     for (const img of modal.querySelectorAll('img')) expect(img).toHaveAttribute('loading', 'lazy');
-    // A counter instead of 200 pagination bullets.
-    expect(screen.getByTestId('swiper')).toHaveAttribute('data-pagination', 'fraction');
+    // The counter lives in the viewer top bar instead of 200 Swiper pagination bullets.
+    expect(screen.getByText('101 / 200')).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 

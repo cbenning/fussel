@@ -130,7 +130,7 @@ describe('Collection photo list', () => {
     renderPhotos();
     expect(shownPhotos()).toEqual(['newer.jpg', 'older.jpg']);
 
-    fireEvent.change(screen.getByDisplayValue('Newest first'), { target: { value: 'asc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
 
     expect(shownPhotos()).toEqual(['older.jpg', 'newer.jpg']);
   });

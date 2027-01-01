@@ -38,18 +38,20 @@ const formatDate = (date) => {
 function InfoRow({ label, children, as: Tag = 'p' }) {
   if (!children) return null;
   return (
-    <Tag className="photo-info-item">
-      <span className="photo-info-label">{label}:</span>
-      <span className="photo-info-value">{children}</span>
+    <Tag className="photo-info-item flex items-start gap-2 text-xs leading-relaxed">
+      <span className="photo-info-label w-20 shrink-0 font-semibold text-white/60">{label}:</span>
+      <span className="photo-info-value min-w-0 break-words tabular-nums text-white/90">{children}</span>
     </Tag>
   );
 }
 
 function Section({ title, children }) {
   return (
-    <div className="photo-info-section">
-      <h4 className="photo-info-section-heading">{title}</h4>
-      {children}
+    <div className="photo-info-section border-b border-white/10 px-4 py-3 last:border-b-0">
+      <h4 className="photo-info-section-heading mb-2 text-[10px] font-bold uppercase tracking-wider text-white/45">
+        {title}
+      </h4>
+      <div className="flex flex-col gap-1.5">{children}</div>
     </div>
   );
 }
@@ -71,7 +73,7 @@ function ExifSection({ title, group, fields }) {
 function ViewerLink({ path, onFollow, children }) {
   return (
     <a
-      className="photo-info-person-link"
+      className="photo-info-person-link text-sky-300 underline decoration-sky-300/60 underline-offset-2 transition-colors hover:text-sky-200"
       href={`#${path}`}
       onClick={(e) => {
         e.stopPropagation();
@@ -84,23 +86,48 @@ function ViewerLink({ path, onFollow, children }) {
   );
 }
 
-// The details of one photo beside the viewer.
+// The details of one photo beside the viewer (side panel on desktop, bottom sheet on mobile).
 // onFollow(path) goes to another page of the gallery, onClose hides the panel.
 export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
   const people = photoPeople(photo);
   const exif = photo.exif || {};
   const camera = exif.camera;
+  const shot = exif.shot || {};
   const album = site_data.albums_enabled && photo.albumSlug && albums_data?.[photo.albumSlug];
 
+  const shotBadges = [shot.focal_length, shot.aperture, shot.exposure, shot.iso ? `ISO ${shot.iso}` : null].filter(
+    Boolean
+  );
+
   return (
-    <div className="photo-info-panel">
-      <div className="photo-info-panel-header">
-        <button type="button" className="photo-info-panel-close" onClick={onClose} title="Close info panel">
+    <aside className="photo-info-panel max-h-[45vh] w-full shrink-0 overflow-y-auto rounded-t-2xl border-t border-white/15 bg-neutral-950/95 text-white backdrop-blur-md md:max-h-none md:h-full md:w-72 md:rounded-none md:border-l md:border-t-0">
+      <div className="photo-info-panel-header sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-neutral-950/95 px-4 py-3">
+        <span className="photo-info-panel-title text-xs font-bold uppercase tracking-wider text-white/70">Info</span>
+        <button
+          type="button"
+          className="photo-info-panel-close inline-flex h-6 w-6 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+          onClick={onClose}
+          title="Close info panel"
+          aria-label="Close info panel"
+        >
           <Icon name="times" />
         </button>
-        <span className="photo-info-panel-title">Info</span>
       </div>
-      <div className="photo-info-content">
+
+      {shotBadges.length > 0 && (
+        <div className="photo-info-pills flex flex-wrap gap-1.5 border-b border-white/10 px-4 py-3">
+          {shotBadges.map((pill) => (
+            <span
+              key={pill}
+              className="rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white/90"
+            >
+              {pill}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="photo-info-content flex flex-col">
         <Section title="General">
           <InfoRow label="File">{photo.name}</InfoRow>
           {photo.width && photo.height && (
@@ -143,6 +170,6 @@ export default function PhotoInfoPanel({ photo, onFollow, onClose }) {
         {hasEntries(exif.rights) && <ExifSection title="Rights" group={exif.rights} fields={RIGHTS_FIELDS} />}
         {hasEntries(exif.gps) && <ExifSection title="Location" group={exif.gps} fields={GPS_FIELDS} />}
       </div>
-    </div>
+    </aside>
   );
 }

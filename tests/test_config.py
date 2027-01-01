@@ -312,6 +312,7 @@ BOOL_KEYS = {
     "gallery.albums.recursive": "recursive_albums",
     "gallery.overwrite": "overwrite",
     "gallery.allow_download": "allow_download",
+    "site.theme.allow_toggle": "theme_allow_toggle",
 }
 
 
@@ -347,3 +348,41 @@ class TestBooleanParsing:
         out = capsys.readouterr().out
         assert "gallery.allow_download" in out
         assert repr(raw) in out
+
+
+class TestThemeConfig:
+    """Theme presets and default color mode validate strictly against the curated allowlists."""
+
+    def test_theme_defaults(self):
+        cfg = init_with({})
+        assert cfg.theme_light == "light"
+        assert cfg.theme_dark == "dark"
+        assert cfg.theme_default == "auto"
+        assert cfg.theme_allow_toggle is True
+
+    def test_theme_custom_values(self):
+        cfg = init_with(
+            {
+                "site.theme.light": "Silk",
+                "site.theme.dark": "COFFEE",
+                "site.theme.default": "Dark",
+                "site.theme.allow_toggle": False,
+            }
+        )
+        assert cfg.theme_light == "silk"
+        assert cfg.theme_dark == "coffee"
+        assert cfg.theme_default == "dark"
+        assert cfg.theme_allow_toggle is False
+
+    @pytest.mark.parametrize("key", ["site.theme.light", "site.theme.dark"])
+    def test_invalid_theme_name_exits(self, key, capsys):
+        with pytest.raises(SystemExit) as exc:
+            init_with({key: "cyberpunk"})
+        assert exc.value.code == 1
+        assert key in capsys.readouterr().out
+
+    def test_invalid_theme_default_exits(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            init_with({"site.theme.default": "midnight"})
+        assert exc.value.code == 1
+        assert "site.theme.default" in capsys.readouterr().out

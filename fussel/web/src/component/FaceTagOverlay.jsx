@@ -25,9 +25,26 @@ export default class FaceTagOverlay extends Component {
       this.calculateDimensions();
     };
     window.addEventListener('resize', this.resizeHandler);
+    this.observeContainer(this.props.containerRef);
   }
 
+  observeContainer = (containerRef) => {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (typeof ResizeObserver !== 'undefined' && containerRef) {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.calculateDimensions();
+      });
+      this.resizeObserver.observe(containerRef);
+    }
+  };
+
   componentDidUpdate(prevProps) {
+    if (prevProps.containerRef !== this.props.containerRef) {
+      this.observeContainer(this.props.containerRef);
+    }
     // Recalculate when image, container refs, or original dimensions change
     if (
       prevProps.imageRef !== this.props.imageRef ||
@@ -47,6 +64,10 @@ export default class FaceTagOverlay extends Component {
   componentWillUnmount() {
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
     }
     this.scheduler.cancelAll();
   }

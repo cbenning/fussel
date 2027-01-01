@@ -1,21 +1,18 @@
 import React, { Component } from 'react';
 import { MasonryPhotoAlbum } from 'react-photo-album';
 import 'react-photo-album/masonry.css';
-import withRouter from './withRouter';
-import { albums_data } from '../gallery.js';
-import { people_data } from '../gallery.js';
-import { photos_data } from '../gallery.js';
-import { site_data } from '../gallery.js';
-import { readSetting, saveSetting } from './browser';
-
 import { Link } from 'react-router';
+import { albums_data, people_data, photos_data, site_data } from '../gallery.js';
+import { readSetting, saveSetting } from './browser';
 import './Collection.css';
-import TimelineScrollbar from './TimelineScrollbar';
-import PhotoViewer from './PhotoViewer';
-import PhotosControls from './PhotosControls';
-import { collectionPath, photoKey, photoPath } from './photoPaths';
-import { filterByPeople, sortByDate } from './photoList';
 import Icon from './Icon';
+import NotFound from './NotFound';
+import PhotosControls from './PhotosControls';
+import PhotoViewer from './PhotoViewer';
+import { filterByPeople, sortByDate } from './photoList';
+import { collectionPath, photoKey, photoPath } from './photoPaths';
+import TimelineScrollbar from './TimelineScrollbar';
+import withRouter from './withRouter';
 
 class Collection extends Component {
   constructor(props) {
@@ -30,6 +27,7 @@ class Collection extends Component {
     };
     this.galleryContainerRef = React.createRef();
     this.headerRef = React.createRef();
+    this.controlsRef = React.createRef();
   }
 
   modalStateTracker = (event) => {
@@ -101,15 +99,26 @@ class Collection extends Component {
   };
 
   title = (collectionType) => {
-    let titleStr = 'Unknown';
     if (collectionType === 'albums') {
-      titleStr = 'Albums';
-    } else if (collectionType === 'people') {
-      titleStr = 'People';
-    } else if (collectionType === 'photos') {
-      titleStr = 'Photos';
+      return 'Albums';
     }
-    return titleStr;
+    if (collectionType === 'people') {
+      return 'People';
+    }
+    if (collectionType === 'photos') {
+      return 'Photos';
+    }
+    return 'Unknown';
+  };
+
+  iconName = (collectionType) => {
+    if (collectionType === 'photos') {
+      return 'images';
+    }
+    if (collectionType === 'people') {
+      return 'user-friends';
+    }
+    return 'book';
   };
 
   collection = (collectionType, collection) => {
@@ -131,7 +140,7 @@ class Collection extends Component {
     if (collection in data) {
       return data[collection];
     }
-    return {};
+    return null;
   };
 
   // The derived photo lists depend only on the collection, the people filter and
@@ -139,7 +148,7 @@ class Collection extends Component {
   // pan or toggle re-render.
   getDisplayPhotos = () => {
     const collectionType = this.props.params.collectionType || 'photos';
-    const source = this.collection(collectionType, this.props.params.collection).photos || [];
+    const source = this.collection(collectionType, this.props.params.collection)?.photos || [];
     const { selectedPeople, sortOrder } = this.state;
     const memo = this._displayPhotos;
     if (
@@ -161,7 +170,15 @@ class Collection extends Component {
       // Store original image data for onClick handler
       originalImage: image
     }));
-    this._displayPhotos = { source, collectionType, selectedPeople, sortOrder, photos, albumPhotos };
+    this._displayPhotos = {
+      source,
+      totalCount: source.length,
+      collectionType,
+      selectedPeople,
+      sortOrder,
+      photos,
+      albumPhotos
+    };
     return this._displayPhotos;
   };
 
@@ -204,20 +221,13 @@ class Collection extends Component {
 
   getHeaderHeight = () => {
     let height = 0;
-    // Always query the DOM directly since refs might not be ready during render
-    const header = document.querySelector('.hero.is-small');
+    const header = this.headerRef?.current;
     if (header) {
-      const headerRect = header.getBoundingClientRect();
-      height += headerRect.height;
-    } else if (this.headerRef?.current) {
-      const headerRect = this.headerRef.current.getBoundingClientRect();
-      height += headerRect.height;
+      height += header.getBoundingClientRect().height;
     }
-    // Also account for photos-controls if it exists
-    const photosControls = document.querySelector('.photos-controls');
-    if (photosControls) {
-      const controlsRect = photosControls.getBoundingClientRect();
-      height += controlsRect.height + 20; // 20px is the margin-bottom
+    const controls = this.controlsRef?.current || document.querySelector('.photos-controls');
+    if (controls) {
+      height += controls.getBoundingClientRect().height + 20;
     }
     return height;
   };
@@ -236,114 +246,156 @@ class Collection extends Component {
     const collection_data = this.collection(collectionType, collection);
     const isPhotos = collectionType === 'photos';
 
+    if (!isPhotos && collection_data == null) {
+      return <NotFound />;
+    }
+
     // For photos, apply filtering and sorting
-    const { photos: displayPhotos, albumPhotos } = this.getDisplayPhotos();
+    const { photos: displayPhotos, albumPhotos, totalCount } = this.getDisplayPhotos();
 
     const allowDownload = site_data.allow_download;
+    const isFiltered = isPhotos && this.state.selectedPeople.length > 0;
 
     return (
-      <div className="container">
-        <section className="hero is-small" ref={this.headerRef}>
-          <div className="hero-body">
-            <nav className="breadcrumb" aria-label="breadcrumbs">
-              <ul>
-                {isPhotos ? (
-                  // For Photos view, just show the title without subheading
-                  <li className="is-active">
+      <div className="fussel-container">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3" ref={this.headerRef}>
+          <nav className="breadcrumb" aria-label="breadcrumbs">
+            <ul>
+              {isPhotos ? (
+                <li className="is-active">
+                  <span className="text-base-content/60">
                     <Icon name="images" className="fa-lg" />
-                    <span className="title is-5">&nbsp;&nbsp;{this.title(collectionType)}</span>
+                  </span>
+                  <span className="text-xl font-semibold tracking-tight text-base-content">
+                    {this.title(collectionType)}
+                  </span>
+                </li>
+              ) : (
+                <>
+                  <li>
+                    <span className="text-base-content/60">
+                      <Icon name={this.iconName(collectionType)} className="fa-lg" />
+                    </span>
+                    <Link
+                      className="text-lg font-medium text-base-content/70 transition-colors hover:text-base-content"
+                      to={`/collections/${collectionType}`}
+                    >
+                      {this.title(collectionType)}
+                    </Link>
                   </li>
-                ) : (
-                  // For Albums/People, show the collection type and subheading
-                  <>
-                    <li>
-                      <Icon name="book" className="fa-lg" />
-                      <Link className="title is-5" to={`/collections/${collectionType}`}>
-                        &nbsp;&nbsp;{this.title(collectionType)}
-                      </Link>
-                    </li>
-                    <li className="is-active">
-                      <Link
-                        className="title is-5"
-                        to={`/collections/${collectionType}/${collection}`}
-                        aria-current="page"
-                      >
-                        {collection_data.name}
-                      </Link>
-                    </li>
-                  </>
-                )}
-              </ul>
-            </nav>
-          </div>
-        </section>
+                  <li className="is-active">
+                    <Link
+                      className="text-xl font-semibold tracking-tight text-base-content"
+                      to={`/collections/${collectionType}/${collection}`}
+                      aria-current="page"
+                    >
+                      {collection_data.name}
+                    </Link>
+                  </li>
+                </>
+              )}
+            </ul>
+          </nav>
+          <span className="badge badge-ghost badge-sm font-medium tabular-nums">
+            {isFiltered
+              ? `${displayPhotos.length} / ${totalCount} ${totalCount === 1 ? 'photo' : 'photos'}`
+              : `${displayPhotos.length} ${displayPhotos.length === 1 ? 'photo' : 'photos'}`}
+          </span>
+        </header>
+
         {isPhotos && (
-          <PhotosControls
-            sortOrder={this.state.sortOrder}
-            onSortOrderChange={this.handleSortOrderChange}
-            selectedPeople={this.state.selectedPeople}
-            onTogglePerson={this.togglePersonSelection}
-            onClearPeople={() => this.setState({ selectedPeople: [] })}
-          />
+          <div ref={this.controlsRef}>
+            <PhotosControls
+              sortOrder={this.state.sortOrder}
+              onSortOrderChange={this.handleSortOrderChange}
+              selectedPeople={this.state.selectedPeople}
+              onTogglePerson={this.togglePersonSelection}
+              onClearPeople={() => this.setState({ selectedPeople: [] })}
+            />
+          </div>
         )}
-        <div ref={this.galleryContainerRef} style={{ position: 'relative' }}>
-          <MasonryPhotoAlbum
-            key={`gallery-${this.state.selectedPeople.join(',')}-${this.state.sortOrder}-${displayPhotos.length}`}
-            photos={albumPhotos}
-            columns={(containerWidth) => {
-              if (containerWidth < 600) return 1;
-              if (containerWidth < 900) return 2;
-              if (containerWidth < 1200) return 3;
-              if (containerWidth < 1500) return 4;
-              return 5;
-            }}
-            spacing={10}
-            padding={0}
-            onClick={({ index, photo }) => {
-              const clickedPhoto = photo.originalImage;
-              if (!clickedPhoto) {
-                return;
-              }
 
-              // Create a synthetic event for openModal using the clicked photo's slug and albumSlug
-              const syntheticEvent = {
-                target: {
-                  attributes: {
-                    slug: { value: clickedPhoto.slug },
-                    'data-album-slug': clickedPhoto.albumSlug ? { value: clickedPhoto.albumSlug } : undefined
-                  }
+        <div ref={this.galleryContainerRef} className="relative">
+          {isPhotos && displayPhotos.length === 0 && this.state.selectedPeople.length > 0 ? (
+            <div className="rounded-box border border-dashed border-base-300 bg-base-100/70 px-6 py-14 text-center">
+              <p className="text-base font-semibold text-base-content">No photos match all selected people</p>
+              <p className="mt-1 text-sm text-base-content/60">
+                Try removing a person from the filter to see more photos.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm mt-4"
+                onClick={() => this.setState({ selectedPeople: [] })}
+              >
+                Clear filter
+              </button>
+            </div>
+          ) : displayPhotos.length === 0 ? (
+            <div className="rounded-box border border-dashed border-base-300 bg-base-100/70 px-6 py-14 text-center">
+              <p className="text-base font-semibold text-base-content">No photos here yet</p>
+              <p className="mt-1 text-sm text-base-content/60">
+                Add photos and regenerate the gallery to populate this collection.
+              </p>
+            </div>
+          ) : (
+            <MasonryPhotoAlbum
+              key={`gallery-${this.state.selectedPeople.join(',')}-${this.state.sortOrder}-${displayPhotos.length}`}
+              photos={albumPhotos}
+              columns={(containerWidth) => {
+                if (containerWidth < 600) return 1;
+                if (containerWidth < 900) return 2;
+                if (containerWidth < 1200) return 3;
+                if (containerWidth < 1500) return 4;
+                return 5;
+              }}
+              spacing={10}
+              padding={0}
+              onClick={({ index, photo }) => {
+                const clickedPhoto = photo.originalImage;
+                if (!clickedPhoto) {
+                  return;
                 }
-              };
 
-              this.openModal(syntheticEvent, index);
-            }}
-            render={{
-              image: (imageProps, { photo, index }) => {
-                // Use the index from react-photo-album, which matches displayPhotos array order
-                // react-photo-album calculates width/height for masonry - don't override
-                // Merge className to ensure both react-photo-album's class and ours are applied
-                const className = imageProps.className ? `${imageProps.className} gallery-image` : 'gallery-image';
-
-                const originalImage = photo.originalImage;
-
-                // Create a new props object to ensure data-photo-index is set
-                const finalProps = {
-                  ...imageProps,
-                  className: className,
-                  'data-photo-index': String(index),
-                  'data-photo-slug': originalImage?.slug || '',
-                  'data-album-slug': originalImage?.albumSlug || '',
-                  draggable: allowDownload,
-                  onContextMenu: allowDownload ? undefined : (e) => e.preventDefault()
+                // Create a synthetic event for openModal using the clicked photo's slug and albumSlug
+                const syntheticEvent = {
+                  target: {
+                    attributes: {
+                      slug: { value: clickedPhoto.slug },
+                      'data-album-slug': clickedPhoto.albumSlug ? { value: clickedPhoto.albumSlug } : undefined
+                    }
+                  }
                 };
 
-                return (
-                  // biome-ignore lint/a11y/useAltText: react-photo-album passes alt in imageProps
-                  <img {...finalProps} />
-                );
-              }
-            }}
-          />
+                this.openModal(syntheticEvent, index);
+              }}
+              render={{
+                image: (imageProps, { photo, index }) => {
+                  // Use the index from react-photo-album, which matches displayPhotos array order
+                  // react-photo-album calculates width/height for masonry - don't override
+                  // Merge className to ensure both react-photo-album's class and ours are applied
+                  const className = imageProps.className ? `${imageProps.className} gallery-image` : 'gallery-image';
+
+                  const originalImage = photo.originalImage;
+
+                  // Create a new props object to ensure data-photo-index is set
+                  const finalProps = {
+                    ...imageProps,
+                    className: className,
+                    'data-photo-index': String(index),
+                    'data-photo-slug': originalImage?.slug || '',
+                    'data-album-slug': originalImage?.albumSlug || '',
+                    draggable: allowDownload,
+                    onContextMenu: allowDownload ? undefined : (e) => e.preventDefault()
+                  };
+
+                  return (
+                    // biome-ignore lint/a11y/useAltText: react-photo-album passes alt in imageProps
+                    <img {...finalProps} />
+                  );
+                }
+              }}
+            />
+          )}
         </div>
         {isPhotos && (
           <TimelineScrollbar
@@ -354,7 +406,7 @@ class Collection extends Component {
           />
         )}
         <PhotoViewer
-          isOpen={this.state.viewerIsOpen}
+          isOpen={this.state.viewerIsOpen && displayPhotos.length > 0}
           photos={displayPhotos}
           params={this.props.params}
           currentIndex={this.state.currentPhotoIndex}

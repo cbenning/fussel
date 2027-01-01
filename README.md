@@ -16,7 +16,7 @@
 - 🔍 **Zoom & Pan** - Pinch/scroll to zoom and drag to pan photos in the viewer
 - 🎨 **Watermarking** - Add watermarks to protect your photos
 - 📱 **Mobile Friendly** - Responsive design that works on all devices
-- 🌙 **Dark Mode** - Automatic dark mode support
+- 🎨 **Themes & Dark Mode** - 8 curated themes with automatic OS light/dark detection and a navbar toggle
 - 🔄 **Upright photos** - Resized copies are rotated by the photo's EXIF orientation
 - 🔗 **Clean URLs** - Predictable slug-based URLs for easy sharing
 - ⚡ **Fast Generation** - Parallel processing for quick builds
@@ -287,8 +287,15 @@ The watermark is drawn on every resized copy: the thumbnails and every display s
 ```yaml
 site:
   http_root: "/"                     # URL root (include trailing slash)
-  title: "Fussel Gallery"            # Browser tab title
+  title: "Fussel Gallery"            # Browser tab and navbar title
+  theme:
+    light: "light"                   # Curated theme for light mode: light, nord, silk, lofi, dark, dim, coffee, dracula
+    dark: "dark"                     # Curated theme for dark mode
+    default: "auto"                  # Initial color mode: 'auto' (OS preference), 'light', or 'dark'
+    allow_toggle: True               # Show light/dark toggle button in the navbar
 ```
+
+`site.theme` lets you pick from 8 built-in themes (`light`, `nord`, `silk`, `lofi`, `dark`, `dim`, `coffee`, `dracula`) without rebuilding the web app. Set `light` and `dark` to pair any two themes, and choose whether visitors start in `auto` (following their OS preference), `light`, or `dark`. With `allow_toggle: True` (the default), visitors can switch between the light and dark pair from the navbar and their choice is saved in `localStorage`. Set `allow_toggle: False` (or set `light` and `dark` to the same theme) to lock the gallery to a single theme.
 
 `http_root` affects only the photo URLs. Fussel writes each photo and face thumbnail URL into the gallery data as `<http_root>static/_gallery/albums/<album-slug>/<file>`, so with `http_root: "/photos/"` a photo URL looks like `/photos/static/_gallery/albums/summer-2024/1024x768_beach-jpg.jpg`. Set it to the path the gallery is served from, or to the full address, such as `https://example.org/photos/`, which gives `https://example.org/photos/static/_gallery/albums/...`. The web app itself and the public `people.json` use relative URLs and work under any path, whatever `http_root` is.
 
@@ -310,6 +317,10 @@ See `docker/template_config.yml` for all available configuration options. Key va
 - `WATERMARK_ENABLE` - Enable watermarks (default: True)
 - `SITE_TITLE` - Gallery title (default: "Fussel Gallery")
 - `SITE_ROOT` - HTTP root path (default: "/")
+- `SITE_THEME_LIGHT` - Theme preset for light mode (default: "light")
+- `SITE_THEME_DARK` - Theme preset for dark mode (default: "dark")
+- `SITE_THEME_DEFAULT` - Initial color mode: `auto`, `light`, or `dark` (default: "auto")
+- `SITE_THEME_ALLOW_TOGGLE` - Show light/dark toggle in the navbar (default: True)
 
 ### Complete Docker Run Example
 
@@ -335,6 +346,10 @@ docker run \
   -e WATERMARK_SIZE_RATIO="0.3" \
   -e SITE_ROOT="/" \
   -e SITE_TITLE="Fussel Gallery" \
+  -e SITE_THEME_LIGHT="light" \
+  -e SITE_THEME_DARK="dark" \
+  -e SITE_THEME_DEFAULT="auto" \
+  -e SITE_THEME_ALLOW_TOGGLE="True" \
   ghcr.io/cbenning/fussel:latest
 ```
 
@@ -563,7 +578,7 @@ docker pull ghcr.io/cbenning/fussel:latest
 
 ### Can I customize the gallery appearance?
 
-The gallery uses a React-based frontend built with Vite. You can modify styles and components in `fussel/web/src/` and rebuild with `make generate` or `cd fussel/web && npm run build`.
+Yes. Start by choosing a light/dark theme pair in `config.yml` under `site.theme` (no rebuild required — available presets are `light`, `nord`, `silk`, `lofi`, `dark`, `dim`, `coffee`, and `dracula`). For deeper changes, the frontend is built with React, Vite, Tailwind CSS, and daisyUI; edit components or styles in `fussel/web/src/` and rebuild with `make build-web` or `make generate`.
 
 ### Does Fussel modify my original photos?
 

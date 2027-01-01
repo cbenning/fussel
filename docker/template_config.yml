@@ -77,3 +77,19 @@ site:
   # Title shown at the top of the browser tab
   # Default: "Fussel Gallery"
   title: {{ q(SITE_TITLE | default('Fussel Gallery', true)) }}
+
+  theme:
+    # Curated themes: light, nord, silk, lofi, dark, dim, coffee, dracula
+    # Default: "light"
+    light: {{ q(SITE_THEME_LIGHT | default('light', true)) }}
+
+    # Default: "dark"
+    dark: {{ q(SITE_THEME_DARK | default('dark', true)) }}
+
+    # Initial color mode: 'auto', 'light', or 'dark'
+    # Default: "auto"
+    default: {{ q(SITE_THEME_DEFAULT | default('auto', true)) }}
+
+    # Show light/dark toggle button in the navbar
+    # Default: True
+    allow_toggle: {{ SITE_THEME_ALLOW_TOGGLE | default('True', true) }}
