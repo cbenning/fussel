@@ -203,9 +203,9 @@ class Albums(Singleton):
 
             print(f"Detecting Faces in [green]{album_obj.name}[/green]...")
             for _, photo_obj, face_jobs in album_results:
-                for original_photo, largest_src, output_path, face_external_path in face_jobs:
+                for original_photo, *job in face_jobs:
                     try:
-                        people.detect_faces(photo_obj, original_photo, largest_src, output_path, face_external_path)
+                        people.detect_faces(photo_obj, original_photo, *job)
                     except Exception as e:
                         # The photo stays in the album; only its face tags are lost
                         print(

@@ -161,6 +161,48 @@ def is_valid_face_area(w, h, x, y):
     return 0 < w <= 1 and 0 < h <= 1 and 0 <= x <= 1 and 0 <= y <= 1
 
 
+# Where each EXIF orientation takes a point of the stored picture, in fractions of its size
+_UPRIGHT_POINT = {
+    2: lambda x, y: (1 - x, y),
+    3: lambda x, y: (1 - x, 1 - y),
+    4: lambda x, y: (x, 1 - y),
+    5: lambda x, y: (y, x),
+    6: lambda x, y: (1 - y, x),
+    7: lambda x, y: (1 - y, 1 - x),
+    8: lambda x, y: (y, 1 - x),
+}
+# The orientations that turn the picture a quarter circle, swapping its width and height
+QUARTER_TURNS = (5, 6, 7, 8)
+
+
+def upright_face_area(w, h, x, y, orientation):
+    """The (w, h, x, y) of a face area on the stored picture, as it lies once the picture is turned upright."""
+    if orientation not in _UPRIGHT_POINT:
+        return w, h, x, y
+    x, y = _UPRIGHT_POINT[orientation](float(x), float(y))
+    if orientation in QUARTER_TURNS:
+        w, h = h, w
+    return str(w), str(h), str(x), str(y)
+
+
+def applied_to_size(soup):
+    """The (width, height) that MWG regions say they were written against, or None."""
+    dimensions = soup.find("mwg-rs:appliedtodimensions") or soup.find("appliedtodimensions")
+    if not dimensions:
+        return None
+    size = []
+    for field in ("w", "h"):
+        value = dimensions.get(f"stdim:{field}")
+        if not value:
+            child = dimensions.find(f"stdim:{field}")
+            value = child.get_text() if child else ""
+        try:
+            size.append(float(value))
+        except ValueError:
+            return None
+    return tuple(size)
+
+
 def region_field(element, field):
     """Read an MWG region field (e.g. "name") given as an attribute or a child element."""
     value = element.get(f"mwg-rs:{field}") or element.get(field)

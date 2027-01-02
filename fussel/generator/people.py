@@ -10,7 +10,16 @@ from rich import print
 from rich.markup import escape
 
 from .facecrop import calculate_face_crop_dimensions
-from .metadata import is_valid_face_area, iter_xmp_packets, parse_xmp_soup, reading_metadata, region_field
+from .metadata import (
+    QUARTER_TURNS,
+    applied_to_size,
+    is_valid_face_area,
+    iter_xmp_packets,
+    parse_xmp_soup,
+    reading_metadata,
+    region_field,
+    upright_face_area,
+)
 from .singleton import Singleton
 from .util import extract_extension, find_unique_slug, quote_url
 
@@ -41,9 +50,18 @@ class Person:
         return self.src is not None
 
 
-def _faces_in_packet(packet, photo_path):
-    """Yield each Face tagged in an XMP packet. Areas that are not valid are reported and skipped."""
+def _faces_in_packet(packet, photo_path, stored_size, orientation):
+    """Yield each Face tagged in an XMP packet. Areas that are not valid are reported and skipped.
+
+    orientation is the EXIF orientation that turns the picture, stored_size its size before that.
+    """
     soup = parse_xmp_soup(packet)
+    # MWG areas are relative to the stored pixels. Some writers use the picture as shown instead, which
+    # shows when the size they applied the areas to is the turned one. Only a quarter turn changes the size.
+    if orientation in QUARTER_TURNS:
+        applied = applied_to_size(soup)
+        if applied != stored_size and applied == stored_size[::-1]:
+            orientation = 1
     # MWG regions come in two serializations: attributes on rdf:Description,
     # or child elements inside rdf:li (rdf:parseType="Resource").
     candidates = soup.find_all("rdf:description") or soup.find_all("description")
@@ -64,6 +82,7 @@ def _faces_in_packet(packet, photo_path):
                         f"w={escape(str(w))} h={escape(str(h))} x={escape(str(x))} y={escape(str(y))}"
                     )
                     continue
+                w, h, x, y = upright_face_area(w, h, x, y, orientation)
                 yield Face(name=name, geometry=FaceGeometry(w=w, h=h, x=x, y=y))
 
 
@@ -100,10 +119,10 @@ class People(Singleton):
             r[v.slug] = v
         return r
 
-    def detect_faces(self, photo, original_src, largest_src, output_path, external_path):
+    def detect_faces(self, photo, original_src, largest_src, output_path, external_path, orientation=1):
 
         print(f"Searching in [magenta]{original_src}[/magenta]...")
-        faces = self.extract_faces(original_src)
+        faces = self.extract_faces(original_src, orientation)
 
         # Store face data on the photo object
         photo.faces = []
@@ -165,9 +184,10 @@ class People(Singleton):
         self.thumbnail_files.add(new_face_photo)
         return "%s/%s" % (quote_url(external_path), quote(os.path.basename(new_face_photo)))
 
-    def extract_faces(self, photo_path):
+    def extract_faces(self, photo_path, orientation=1):
         """Extract face tags from image XMP metadata (MWG format).
-        Handles variations in namespace prefixes and XML structure."""
+        Handles variations in namespace prefixes and XML structure.
+        The areas returned are for the picture turned by orientation, as the resized copies show it."""
         faces = []
         seen_faces = set()  # Track (name, x, y) to avoid duplicates
 
@@ -175,7 +195,7 @@ class People(Singleton):
             for packet in iter_xmp_packets(im):
                 # A bad packet must not prevent reading the remaining face tags.
                 with reading_metadata(photo_path, "XMP face tags"):
-                    for face in _faces_in_packet(packet, photo_path):
+                    for face in _faces_in_packet(packet, photo_path, im.size, orientation):
                         face_key = (face.name, face.geometry.x, face.geometry.y)
                         if face_key not in seen_faces:
                             seen_faces.add(face_key)
