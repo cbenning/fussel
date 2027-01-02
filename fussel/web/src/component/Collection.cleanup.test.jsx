@@ -182,15 +182,15 @@ describe('Collection robustness', () => {
 
     it('still renders the view with default settings', () => {
       renderCollection({ collectionType: 'photos' });
-      expect(screen.getByDisplayValue('Newest first')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Newest first' })).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('still toggles settings in the viewer', () => {
       openViewer();
       fireEvent.click(screen.getByTitle('Toggle photo info'));
       expect(screen.getByText('Info')).toBeInTheDocument();
-      fireEvent.change(screen.getByDisplayValue('Newest first'), { target: { value: 'asc' } });
-      expect(screen.getByDisplayValue('Oldest first')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+      expect(screen.getByRole('button', { name: 'Oldest first' })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 

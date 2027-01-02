@@ -15,6 +15,23 @@ DEFAULT_PHOTO_SIZES = [(500, 500), (800, 800), (1024, 1024), (1600, 1600)]
 DEFAULT_HTTP_ROOT = "/"
 DEFAULT_PHOTOS_SORT_BY = "date"
 DEFAULT_PHOTOS_SORT_ORDER = "desc"
+VALID_THEMES = ("light", "dark", "dim", "nord", "silk", "coffee", "lofi", "dracula")
+VALID_THEME_DEFAULTS = ("auto", "light", "dark")
+DEFAULT_THEME_LIGHT = "light"
+DEFAULT_THEME_DARK = "dark"
+DEFAULT_THEME_DEFAULT = "auto"
+DEFAULT_THEME_ALLOW_TOGGLE = True
+
+
+def parse_choice(key, value, valid_choices):
+    """Read a string choice setting strictly against an allowlist."""
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in valid_choices:
+            return lowered
+    choices_str = ", ".join(valid_choices)
+    print(f"Invalid value for {key}: {value!r}. Choose one of: {choices_str}.")
+    sys.exit(1)
 
 
 def resolve_watermark_path(path):
@@ -72,6 +89,10 @@ class Config(Singleton):
     output_path: str
     http_root: str
     site_name: str
+    theme_light: str
+    theme_dark: str
+    theme_default: str
+    theme_allow_toggle: bool
     supported_extensions: tuple[str, ...]
     parallel_tasks: int
     exif_gps: bool
@@ -110,6 +131,22 @@ class Config(Singleton):
         instance.output_path = os.path.abspath(str(yaml_config.getKey("gallery.output_path", DEFAULT_OUTPUT_PATH)))
         instance.http_root = str(yaml_config.getKey("site.http_root", DEFAULT_HTTP_ROOT))
         instance.site_name = str(yaml_config.getKey("site.title", DEFAULT_SITE_TITLE))
+        instance.theme_light = parse_choice(
+            "site.theme.light",
+            yaml_config.getKey("site.theme.light", DEFAULT_THEME_LIGHT),
+            VALID_THEMES,
+        )
+        instance.theme_dark = parse_choice(
+            "site.theme.dark",
+            yaml_config.getKey("site.theme.dark", DEFAULT_THEME_DARK),
+            VALID_THEMES,
+        )
+        instance.theme_default = parse_choice(
+            "site.theme.default",
+            yaml_config.getKey("site.theme.default", DEFAULT_THEME_DEFAULT),
+            VALID_THEME_DEFAULTS,
+        )
+        instance.theme_allow_toggle = get_bool(yaml_config, "site.theme.allow_toggle", DEFAULT_THEME_ALLOW_TOGGLE)
         instance.supported_extensions = (".avif", ".jpg", ".jpeg", ".gif", ".png", ".webp")
 
         default_parallel_tasks = max(1, (os.cpu_count() or 2) // 2)

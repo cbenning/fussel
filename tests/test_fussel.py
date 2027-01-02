@@ -157,6 +157,60 @@ class TestMain:
     @patch("fussel.fussel.SiteGenerator")
     @patch("fussel.fussel.Config")
     @patch("fussel.fussel.YamlConfig")
+    def test_main_injects_theme_config_into_index_html(
+        self, mock_yaml_config_class, mock_config_class, mock_site_generator_class, tmp_path
+    ):
+        """The theme settings are written into the copied index.html so the first paint uses them."""
+        web_dist = tmp_path / "web_dist"
+        web_dist.mkdir()
+        (web_dist / "index.html").write_text("<script>var siteCfg = '__FUSSEL_THEME__';</script>")
+        output = tmp_path / "site"
+        cfg = mock_config_class.instance.return_value
+        cfg.output_path = str(output)
+        cfg.theme_light = "nord"
+        cfg.theme_dark = "dracula"
+        cfg.theme_default = "dark"
+        cfg.theme_allow_toggle = False
+
+        with patch("fussel.fussel.web_dist_dir", return_value=str(web_dist)):
+            main(["--config", "my.yml"])
+
+        rendered = (output / "index.html").read_text()
+        assert "__FUSSEL_THEME__" not in rendered
+        assert '{"light": "nord", "dark": "dracula", "default": "dark", "allowToggle": false}' in rendered
+
+    @patch("fussel.fussel.SiteGenerator")
+    @patch("fussel.fussel.Config")
+    @patch("fussel.fussel.YamlConfig")
+    def test_main_injects_theme_config_when_web_dist_index_is_readonly(
+        self, mock_yaml_config_class, mock_config_class, mock_site_generator_class, tmp_path
+    ):
+        """A read-only web_dist/index.html (e.g. Nix store / 0444 install) still gets theme config injected."""
+        web_dist = tmp_path / "web_dist"
+        web_dist.mkdir()
+        index_src = web_dist / "index.html"
+        index_src.write_text("<script>var siteCfg = '__FUSSEL_THEME__';</script>")
+        os.chmod(index_src, 0o444)
+        output = tmp_path / "site"
+        cfg = mock_config_class.instance.return_value
+        cfg.output_path = str(output)
+        cfg.theme_light = "silk"
+        cfg.theme_dark = "coffee"
+        cfg.theme_default = "auto"
+        cfg.theme_allow_toggle = True
+
+        try:
+            with patch("fussel.fussel.web_dist_dir", return_value=str(web_dist)):
+                main(["--config", "my.yml"])
+
+            rendered = (output / "index.html").read_text()
+            assert '{"light": "silk", "dark": "coffee", "default": "auto", "allowToggle": true}' in rendered
+        finally:
+            os.chmod(index_src, 0o644)
+
+    @patch("fussel.fussel.SiteGenerator")
+    @patch("fussel.fussel.Config")
+    @patch("fussel.fussel.YamlConfig")
     def test_main_web_app_not_built(
         self, mock_yaml_config_class, mock_config_class, mock_site_generator_class, tmp_path
     ):

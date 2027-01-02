@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 
 import argparse
+import json
 import os
 import shutil
+import stat
 import sys
 from importlib import resources
 
@@ -10,6 +12,32 @@ import yaml
 
 from .generator import Config, SiteGenerator
 from .generator.config import DEFAULT_OUTPUT_PATH
+
+THEME_PLACEHOLDER = "'__FUSSEL_THEME__'"
+
+
+def inject_theme_config(index_html_path, config):
+    """Embed site.theme into the copied index.html so the right theme applies before JSON loads."""
+    if not os.path.isfile(index_html_path):
+        return
+    with open(index_html_path, "r", encoding="utf-8") as f:
+        html = f.read()
+    if THEME_PLACEHOLDER not in html:
+        return
+    theme_json = json.dumps(
+        {
+            "light": config.theme_light,
+            "dark": config.theme_dark,
+            "default": config.theme_default,
+            "allowToggle": config.theme_allow_toggle,
+        }
+    )
+    # shutil.copytree preserves mode bits from web_dist (which may be read-only in packaged installs)
+    mode = os.stat(index_html_path).st_mode
+    if not (mode & stat.S_IWUSR):
+        os.chmod(index_html_path, mode | stat.S_IWUSR)
+    with open(index_html_path, "w", encoding="utf-8") as f:
+        f.write(html.replace(THEME_PLACEHOLDER, theme_json, 1))
 
 
 class YamlConfig:
@@ -112,6 +140,7 @@ def main(argv=None):
         ignore_dangling_symlinks=False,
         dirs_exist_ok=True,
     )
+    inject_theme_config(os.path.join(new_site_location, "index.html"), Config.instance())
 
     # Prevent GitHub Pages Jekyll processing from ignoring _gallery
     with open(os.path.join(new_site_location, ".nojekyll"), "w"):

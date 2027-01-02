@@ -5,8 +5,6 @@
   "keywords": [],
   "license": "MIT",
   "dependencies": {
-    "bulma": "1.0.4",
-    "bulma-prefers-dark": "0.1.0-beta.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-helmet-async": "^3.0.0",
@@ -26,12 +24,15 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.0.3",
+    "daisyui": "^5.8.3",
     "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.4.6",
     "vitest": "^5.0.3"
   }

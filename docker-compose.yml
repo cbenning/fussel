@@ -41,4 +41,8 @@ services:
       # Site options
       - SITE_ROOT=${SITE_ROOT:-/}
       - SITE_TITLE=${SITE_TITLE:-Fussel Gallery}
+      - SITE_THEME_LIGHT=${SITE_THEME_LIGHT:-light}
+      - SITE_THEME_DARK=${SITE_THEME_DARK:-dark}
+      - SITE_THEME_DEFAULT=${SITE_THEME_DEFAULT:-auto}
+      - SITE_THEME_ALLOW_TOGGLE=${SITE_THEME_ALLOW_TOGGLE:-True}
     restart: "no" # Run once and exit

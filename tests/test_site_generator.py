@@ -61,6 +61,12 @@ class TestSiteGenerator:
         site = json.loads((data_dir / "site.json").read_text())
         albums = json.loads((data_dir / "albums.json").read_text())
         assert site["site_name"] == "Test Gallery"
+        assert site["theme"] == {
+            "light": "light",
+            "dark": "dark",
+            "default": "auto",
+            "allow_toggle": True,
+        }
         assert list(albums) == ["trip"]
         assert albums["trip"]["name"] == "Trip"
         assert len(json.loads((data_dir / "photos.json").read_text())) == 1

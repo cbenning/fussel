@@ -28,11 +28,18 @@ class SimpleEncoder(json.JSONEncoder):
 
 class Site(Singleton):
     def _setup(self):
-        self.site_name = Config.instance().site_name
-        self.people_enabled = Config.instance().people_enabled
-        self.albums_enabled = Config.instance().albums_enabled
-        self.photos_enabled = Config.instance().photos_enabled
-        self.allow_download = Config.instance().allow_download
+        config = Config.instance()
+        self.site_name = config.site_name
+        self.people_enabled = config.people_enabled
+        self.albums_enabled = config.albums_enabled
+        self.photos_enabled = config.photos_enabled
+        self.allow_download = config.allow_download
+        self.theme = {
+            "light": config.theme_light,
+            "dark": config.theme_dark,
+            "default": config.theme_default,
+            "allow_toggle": config.theme_allow_toggle,
+        }
 
 
 def check_output_outside_input(input_dir, output_dir):

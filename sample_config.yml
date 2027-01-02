@@ -111,3 +111,21 @@ site:
   # Title shown at the top of the browser tab
   # Default: "Fussel Gallery"
   title: "Fussel Gallery"
+
+  theme:
+    # Curated themes: light, nord, silk, lofi, dark, dim, coffee, dracula
+    # Theme used in light mode
+    # Default: "light"
+    light: "light"
+
+    # Theme used in dark mode
+    # Default: "dark"
+    dark: "dark"
+
+    # Initial color mode: 'auto' (follow OS preference), 'light', or 'dark'
+    # Default: "auto"
+    default: "auto"
+
+    # Show light/dark toggle button in the navbar
+    # Default: True
+    allow_toggle: True

@@ -1,19 +1,26 @@
 import { Component } from 'react';
-import { Keyboard, Pagination, HashNavigation, Navigation } from 'swiper/modules';
+import Modal from 'react-modal';
+import { HashNavigation, Keyboard, Navigation } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import 'swiper/css';
 import 'swiper/css/navigation';
-import 'swiper/css/pagination';
-import Modal from 'react-modal';
 import { site_data } from '../gallery.js';
-import { Scheduler, readSetting, saveSetting } from './browser';
+import { readSetting, Scheduler, saveSetting } from './browser';
 import FaceTagOverlay from './FaceTagOverlay';
-import PhotoInfoPanel from './PhotoInfoPanel';
 import Icon from './Icon';
+import PhotoInfoPanel from './PhotoInfoPanel';
 import { findPhotoIndex } from './photoList';
 import { photoKey, photoPath } from './photoPaths';
 
 Modal.setAppElement('#app');
+
+const toolbarBtnClass = (active = false) =>
+  [
+    'inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border text-sm text-white transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100',
+    active
+      ? 'border-white/50 bg-white/25'
+      : 'border-white/15 bg-white/10 hover:border-white/30 hover:bg-white/20 hover:scale-105'
+  ].join(' ');
 
 // The full screen photo viewer: a Swiper of the photos with zoom, pan, face tags and an info panel.
 // Which photo is shown (currentIndex) is held by the parent, so a click in the grid can pick it.
@@ -356,6 +363,17 @@ export default class PhotoViewer extends Component {
   }
 
   componentDidUpdate(prevProps, prevState) {
+    // Reset zoom/pan and clear any active drag listeners when the viewer closes
+    if (prevProps.isOpen && !this.props.isOpen) {
+      if (this._isDragging) {
+        this.handlePointerUp();
+      }
+      if (this.state.zoomLevel !== 1.0 || this.state.panX !== 0 || this.state.panY !== 0) {
+        this.setState({ zoomLevel: 1.0, panX: 0, panY: 0, isDragging: false });
+      }
+      return;
+    }
+
     // Disable/enable Swiper keyboard and touch based on zoom level
     if (this.swiperRef) {
       if (this.swiperRef.keyboard) {
@@ -417,103 +435,112 @@ export default class PhotoViewer extends Component {
         htmlOpenClassName="ReactModal__Html--open"
         style={{
           overlay: {
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            backgroundColor: 'rgba(0, 0, 0, 0.94)',
             zIndex: 9999
           },
           content: {
-            inset: '10px',
-            padding: '10px',
-            backgroundColor: 'rgba(0, 0, 0, 1)',
+            inset: '0',
+            padding: '0',
+            backgroundColor: '#000',
             border: 'none',
+            borderRadius: '0',
             outline: 'none',
+            display: 'flex',
+            flexDirection: 'column',
             zIndex: 10000
           }
         }}
       >
-        <button
-          type="button"
-          className="button is-text modal-close-button"
-          onClick={this.props.onClose}
-          aria-label="Close viewer"
-          title="Close viewer"
-        >
-          <span className="icon is-small">
-            <Icon name="times" />
-          </span>
-        </button>
-        <div className="modal-info-bar">
-          <span className="photo-counter">
-            {currentIndex + 1} / {totalPhotos}
-          </span>
-          <button
-            type="button"
-            className="button is-text modal-info-button"
-            onClick={this.handleZoomIn}
-            title="Zoom in (+)"
-          >
-            <span className="icon is-small">
+        <div className="modal-info-bar flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-white/10 bg-black/80 px-2.5 py-2 backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <span className="photo-counter shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white sm:px-3 sm:py-1">
+              {currentIndex + 1} / {totalPhotos}
+            </span>
+            {currentPhoto?.name && (
+              <span className="hidden truncate text-sm text-white/80 sm:inline">{currentPhoto.name}</span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              className={`modal-info-button ${toolbarBtnClass()}`}
+              onClick={this.handleZoomIn}
+              disabled={this.state.zoomLevel >= 4.0}
+              title="Zoom in (+)"
+              aria-label="Zoom in"
+            >
               <Icon name="search-plus" />
-            </span>
-          </button>
-          <button
-            type="button"
-            className="button is-text modal-info-button"
-            onClick={this.handleZoomOut}
-            title="Zoom out (-)"
-          >
-            <span className="icon is-small">
+            </button>
+            <button
+              type="button"
+              className={`modal-info-button ${toolbarBtnClass()}`}
+              onClick={this.handleZoomOut}
+              disabled={this.state.zoomLevel <= 1.0}
+              title="Zoom out (-)"
+              aria-label="Zoom out"
+            >
               <Icon name="search-minus" />
-            </span>
-          </button>
-          {this.state.zoomLevel > 1.0 && (
-            <button
-              type="button"
-              className="button is-text modal-info-button"
-              onClick={this.handleResetZoom}
-              title="Reset zoom (Escape)"
-            >
-              <span className="icon is-small">
+            </button>
+            {this.state.zoomLevel > 1.0 && (
+              <button
+                type="button"
+                className="modal-info-button inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/15 text-xs font-semibold tabular-nums text-white transition-all hover:border-white/35 hover:bg-white/25 cursor-pointer sm:h-9 sm:w-auto sm:px-3"
+                onClick={this.handleResetZoom}
+                title="Reset zoom (Escape)"
+                aria-label={`Reset zoom (${Math.round(this.state.zoomLevel * 100)}%)`}
+              >
                 <Icon name="compress" />
-              </span>
-            </button>
-          )}
-          {currentPhoto?.faces && currentPhoto.faces.length > 0 && (
-            <button
-              type="button"
-              className={`button is-text modal-info-button ${this.state.showFaceTags ? 'is-active' : ''}`}
-              onClick={this.toggleFaceTags}
-              title="Toggle face tags"
-            >
-              <span className="icon is-small">
+                <span className="hidden sm:inline">{Math.round(this.state.zoomLevel * 100)}%</span>
+              </button>
+            )}
+            {currentPhoto?.faces && currentPhoto.faces.length > 0 && (
+              <button
+                type="button"
+                className={`modal-info-button ${this.state.showFaceTags ? 'is-active' : ''} ${toolbarBtnClass(this.state.showFaceTags)}`}
+                onClick={this.toggleFaceTags}
+                title="Toggle face tags"
+                aria-label="Toggle face tags"
+                aria-pressed={this.state.showFaceTags}
+              >
                 <Icon name="user-friends" />
-              </span>
-            </button>
-          )}
-          {site_data.allow_download && currentPhoto?.originalSrc && (
+              </button>
+            )}
+            {site_data.allow_download && currentPhoto?.originalSrc && (
+              <button
+                type="button"
+                className={`modal-info-button ${toolbarBtnClass()}`}
+                onClick={() => this.handleDownload(currentPhoto)}
+                title="Download original photo"
+                aria-label="Download original photo"
+              >
+                <Icon name="download" />
+              </button>
+            )}
             <button
               type="button"
-              className="button is-text modal-info-button"
-              onClick={() => this.handleDownload(currentPhoto)}
-              title="Download original photo"
+              className={`modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''} ${toolbarBtnClass(this.state.showPhotoInfo)}`}
+              onClick={this.togglePhotoInfo}
+              title="Toggle photo info"
+              aria-label="Toggle photo info"
+              aria-pressed={this.state.showPhotoInfo}
             >
-              <span className="icon is-small">
-                <Icon name="download" />
-              </span>
-            </button>
-          )}
-          <button
-            type="button"
-            className={`button is-text modal-info-button ${this.state.showPhotoInfo ? 'is-active' : ''}`}
-            onClick={this.togglePhotoInfo}
-            title="Toggle photo info"
-          >
-            <span className="icon is-small">
               <Icon name="info-circle" />
-            </span>
-          </button>
+            </button>
+            <button
+              type="button"
+              className={`modal-close-button ml-1 ${toolbarBtnClass()}`}
+              onClick={this.props.onClose}
+              aria-label="Close viewer"
+              title="Close viewer"
+            >
+              <Icon name="times" />
+            </button>
+          </div>
         </div>
-        <div className="modal-body">
-          <div className="modal-photo-area">
+
+        <div className="modal-body flex min-h-0 flex-1 flex-col md:flex-row">
+          <div className="modal-photo-area relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <Swiper
               slidesPerView={1}
               onSlideChange={this.handleSlideChange}
@@ -546,14 +573,13 @@ export default class PhotoViewer extends Component {
               }}
               allowTouchMove={this.state.zoomLevel === 1.0}
               simulateTouch={this.state.zoomLevel === 1.0}
-              pagination={{ type: 'fraction' }}
               hashNavigation={{
                 watchState: true,
                 getSlideIndex: this.getSlideIndexForHash,
                 // One history entry for the viewer, not one per slide
                 replaceState: true
               }}
-              modules={[Keyboard, HashNavigation, Pagination, Navigation]}
+              modules={[Keyboard, HashNavigation, Navigation]}
               className={`swiper ${this.state.zoomLevel > 1.0 ? 'swiper-zoomed' : ''}`}
             >
               {displayPhotos.map((x, i) => {
@@ -597,18 +623,23 @@ export default class PhotoViewer extends Component {
                               : undefined
                           }
                           ref={(imgEl) => {
-                            // Attach native event listeners directly to bypass React/Swiper
-                            if (imgEl && this.state.zoomLevel > 1.0 && isCurrent) {
-                              // Remove the old listener if there is one (options must match the add)
-                              if (imgEl._panHandler) {
-                                imgEl.removeEventListener('pointerdown', imgEl._panHandler, { capture: true });
-                              }
-                              // Create new handler
+                            if (!imgEl) return;
+                            if (isCurrent) {
+                              this.imageRef = imgEl;
+                              this.currentImageRef = imgEl;
+                              this.slideContentRef = imgEl.parentElement;
+                            }
+                            // Remove any previous native capture listener before deciding whether to attach
+                            if (imgEl._panHandler) {
+                              imgEl.removeEventListener('pointerdown', imgEl._panHandler, { capture: true });
+                              imgEl._panHandler = null;
+                            }
+                            // Attach native event listener directly while zoomed to bypass React/Swiper
+                            if (this.state.zoomLevel > 1.0 && isCurrent) {
                               imgEl._panHandler = (e) => {
                                 this.handlePointerDown(e);
                               };
                               imgEl.addEventListener('pointerdown', imgEl._panHandler, { capture: true });
-                              this.currentImageRef = imgEl;
                             }
                           }}
                           onLoad={(e) => {
@@ -620,11 +651,9 @@ export default class PhotoViewer extends Component {
                               this.currentImageRef = e.target;
                               this.slideContentRef = e.target.parentElement;
                               // Force update when image loads so FaceTagOverlay can recalculate
-                              // Use multiple requestAnimationFrame calls and a small delay to ensure image is fully rendered and dimensions are stable
                               if (this.state.showFaceTags) {
                                 this.scheduler.frame(() => {
                                   this.scheduler.frame(() => {
-                                    // Additional delay to ensure browser has finished layout calculations
                                     this.scheduler.timeout(() => {
                                       this.forceUpdate();
                                     }, 50);

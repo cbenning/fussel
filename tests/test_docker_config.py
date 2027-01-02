@@ -21,6 +21,9 @@ STRING_VARS = {
     "WATERMARK_PATH": ("gallery", "watermark", "path"),
     "SITE_ROOT": ("site", "http_root"),
     "SITE_TITLE": ("site", "title"),
+    "SITE_THEME_LIGHT": ("site", "theme", "light"),
+    "SITE_THEME_DARK": ("site", "theme", "dark"),
+    "SITE_THEME_DEFAULT": ("site", "theme", "default"),
 }
 
 DEFAULTS = {
@@ -29,6 +32,9 @@ DEFAULTS = {
     "WATERMARK_PATH": "web/src/images/fussel-watermark.png",
     "SITE_ROOT": "/",
     "SITE_TITLE": "Fussel Gallery",
+    "SITE_THEME_LIGHT": "light",
+    "SITE_THEME_DARK": "dark",
+    "SITE_THEME_DEFAULT": "auto",
 }
 
 AWKWARD_STRINGS = [
@@ -180,6 +186,7 @@ BOOL_VARS = {
     "RECURSIVE": ("gallery", "albums", "recursive"),
     "FACE_TAG_ENABLE": ("gallery", "people", "enable"),
     "WATERMARK_ENABLE": ("gallery", "watermark", "enable"),
+    "SITE_THEME_ALLOW_TOGGLE": ("site", "theme", "allow_toggle"),
 }
 
 

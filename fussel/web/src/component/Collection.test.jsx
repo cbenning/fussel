@@ -49,7 +49,13 @@ vi.mock('../gallery.js', () => ({
       }))
     }
   },
-  people_data: {},
+  people_data: {
+    'john-doe': {
+      name: 'John Doe',
+      slug: 'john-doe',
+      photos: []
+    }
+  },
   photos_data: [],
   site_data: { allow_download: true }
 }));
@@ -300,6 +306,41 @@ describe('Collection', () => {
     const peopleLink = screen.getByText('People');
     expect(peopleLink.closest('a')).toHaveAttribute('href', '#/collections/people');
   });
+
+  it('should render Not Found for an unknown album slug', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'albums', collection: 'does-not-exist' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('Not Found')).toBeInTheDocument();
+  });
+
+  it('should render empty state when a collection has no photos', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'people', collection: 'john-doe' }} />
+      </HashRouter>
+    );
+
+    expect(screen.getByText('No photos here yet')).toBeInTheDocument();
+  });
+
+  it('should render empty-filter state and clear filter when no photos match selected people', () => {
+    render(
+      <HashRouter>
+        <Collection params={{ collectionType: 'photos' }} />
+      </HashRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Select people/ }));
+    fireEvent.click(screen.getByText('John Doe'));
+
+    expect(screen.getByText('No photos match all selected people')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filter' })[0]);
+    expect(screen.queryByText('No photos match all selected people')).not.toBeInTheDocument();
+  });
 });
 
 // Tracks live listeners per target the way the DOM dedupes them
@@ -402,8 +443,8 @@ describe('Collection viewer slides', () => {
     const slugs = Array.from(modal.querySelectorAll('img'), (img) => img.getAttribute('data-slug'));
     expect(slugs).toEqual(['photo-99', 'photo-100', 'photo-101']);
     for (const img of modal.querySelectorAll('img')) expect(img).toHaveAttribute('loading', 'lazy');
-    // A counter instead of 200 pagination bullets.
-    expect(screen.getByTestId('swiper')).toHaveAttribute('data-pagination', 'fraction');
+    // The counter lives in the viewer top bar instead of 200 Swiper pagination bullets.
+    expect(screen.getByText('101 / 200')).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 

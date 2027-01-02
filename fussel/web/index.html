@@ -1,18 +1,38 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <script>
+            (function () {
+                try {
+                    var valid = ['light', 'dark', 'dim', 'nord', 'silk', 'coffee', 'lofi', 'dracula'];
+                    var darkSet = { dark: 1, dim: 1, coffee: 1, dracula: 1 };
+                    var siteCfg = '__FUSSEL_THEME__';
+                    var cfg =
+                        typeof siteCfg === 'object' && siteCfg
+                            ? siteCfg
+                            : JSON.parse(localStorage.getItem('fussel_theme_config') || '{}');
+                    var lightTheme = valid.indexOf(cfg.light) !== -1 ? cfg.light : 'light';
+                    var darkTheme = valid.indexOf(cfg.dark) !== -1 ? cfg.dark : 'dark';
+                    var allowToggle = cfg.allowToggle !== false;
+                    var saved = allowToggle ? localStorage.getItem('fussel_theme_mode') : null;
+                    var mode = saved === 'dark' || saved === 'light' ? saved : cfg.default;
+                    if (mode !== 'dark' && mode !== 'light') {
+                        mode =
+                            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                                ? 'dark'
+                                : 'light';
+                    }
+                    var themeName = mode === 'dark' ? darkTheme : lightTheme;
+                    document.documentElement.setAttribute('data-theme', themeName);
+                    document.documentElement.style.colorScheme = darkSet[themeName] ? 'dark' : 'light';
+                } catch (e) {}
+            })();
+        </script>
     </head>
     <body>
-        <div id="app" />
+        <div id="app"></div>
         <script type="module" src="/src/index.jsx"></script>
     </body>
-    <footer class="footer">
-        <div class="content has-text-centered">
-            <p>
-                Powered by <strong><a href="https://github.com/cbenning/fussel">Fussel</a></strong>. The source code is licensed MIT
-            </p>
-        </div>
-    </footer>
 </html>

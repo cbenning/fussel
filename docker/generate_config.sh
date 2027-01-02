@@ -13,7 +13,7 @@ fail() {
     exit 1
 }
 
-for var in OVERWRITE EXIF_GPS ALLOW_DOWNLOAD RECURSIVE FACE_TAG_ENABLE WATERMARK_ENABLE; do
+for var in OVERWRITE EXIF_GPS ALLOW_DOWNLOAD RECURSIVE FACE_TAG_ENABLE WATERMARK_ENABLE SITE_THEME_ALLOW_TOGGLE; do
     # The words YAML reads as a boolean, in any case, as before this check existed
     case "${!var,,}" in
         "" | true | false | yes | no | on | off) ;;
@@ -29,7 +29,7 @@ if [[ -n "${WATERMARK_SIZE_RATIO}" && ! "${WATERMARK_SIZE_RATIO}" =~ ^((0|[1-9][
     fail "WATERMARK_SIZE_RATIO must be a number such as 0.3, got '${WATERMARK_SIZE_RATIO}'"
 fi
 
-for var in INPUT_PATH OUTPUT_PATH RECURSIVE_NAME_PATTERN WATERMARK_PATH SITE_ROOT SITE_TITLE; do
+for var in INPUT_PATH OUTPUT_PATH RECURSIVE_NAME_PATTERN WATERMARK_PATH SITE_ROOT SITE_TITLE SITE_THEME_LIGHT SITE_THEME_DARK SITE_THEME_DEFAULT; do
     if [[ "${!var}" == *$'\n'* || "${!var}" == *$'\r'* ]]; then
         fail "${var} must not contain a line break"
     fi
@@ -49,5 +49,9 @@ jinja2 \
     -D WATERMARK_SIZE_RATIO="${WATERMARK_SIZE_RATIO}" \
     -D SITE_ROOT="${SITE_ROOT}" \
     -D SITE_TITLE="${SITE_TITLE}" \
+    -D SITE_THEME_LIGHT="${SITE_THEME_LIGHT}" \
+    -D SITE_THEME_DARK="${SITE_THEME_DARK}" \
+    -D SITE_THEME_DEFAULT="${SITE_THEME_DEFAULT}" \
+    -D SITE_THEME_ALLOW_TOGGLE="${SITE_THEME_ALLOW_TOGGLE}" \
     -D PARALLEL_TASKS="${PARALLEL_TASKS}" \
     "$1" < /dev/null

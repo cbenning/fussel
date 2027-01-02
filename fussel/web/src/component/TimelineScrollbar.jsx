@@ -2,13 +2,13 @@ import React, { Component } from 'react';
 import './Collection.css';
 import { Scheduler } from './browser';
 import {
-  TRACK_MARGIN,
   evenLabelTop,
   groupByMonth,
   labelTop,
   maxLabelsFor,
   pagePosition,
   selectLabels,
+  TRACK_MARGIN,
   thumbGeometry,
   trackHeight
 } from './timeline';
@@ -17,6 +17,7 @@ const FIRST_MEASURE_DELAY = 500; // ms; lets the grid render its images first
 const REMEASURE_DELAY = 100; // ms; after the photos change or the window is resized
 const MEASURE_RETRY_DELAY = 200; // ms; while the grid has no images yet
 const MAX_MEASURE_TRIES = 15;
+const SCROLL_ACTIVE_TIMEOUT = 1200; // ms; keep labels visible briefly while scrolling
 
 const currentScrollTop = () => window.pageYOffset || document.documentElement.scrollTop;
 
@@ -46,12 +47,14 @@ class TimelineScrollbar extends Component {
       scrollHeight: 0,
       clientHeight: 0,
       navbarHeight: 0,
+      isScrolling: false,
       labels: [] // months to label, each with its position on the page
     };
     this.timelineRef = React.createRef();
     this.scheduler = new Scheduler(); // Delayed measuring and scroll updates, cancelled on unmount
     this.scrollFrame = null;
     this.resizeTimeout = null;
+    this.scrollActiveTimeout = null;
   }
 
   componentDidMount() {
@@ -85,6 +88,14 @@ class TimelineScrollbar extends Component {
 
   // Scrolling only moves the thumb: where the months are on the page does not change
   handleScroll = () => {
+    if (!this.state.isScrolling) {
+      this.setState({ isScrolling: true });
+    }
+    this.scheduler.cancelTimeout(this.scrollActiveTimeout);
+    this.scrollActiveTimeout = this.scheduler.timeout(() => {
+      this.setState({ isScrolling: false });
+    }, SCROLL_ACTIVE_TIMEOUT);
+
     this.scheduler.cancelFrame(this.scrollFrame);
     this.scrollFrame = this.scheduler.frame(this.updateScrollPosition);
   };
@@ -159,7 +170,7 @@ class TimelineScrollbar extends Component {
   };
 
   render() {
-    const { scrollTop, scrollHeight, clientHeight, navbarHeight, labels } = this.state;
+    const { scrollTop, scrollHeight, clientHeight, navbarHeight, isScrolling, labels } = this.state;
     const { photos } = this.props;
 
     // Always render if we have photos, even if scroll calculations aren't ready yet
@@ -178,7 +189,11 @@ class TimelineScrollbar extends Component {
       : { height: `${track}px` };
 
     return (
-      <div ref={this.timelineRef} className="timeline-scrollbar" style={{ top: `${navbarHeight}px`, bottom: '0' }}>
+      <div
+        ref={this.timelineRef}
+        className={`timeline-scrollbar${isScrolling ? ' is-scrolling' : ''}`}
+        style={{ top: `${navbarHeight}px`, bottom: '0' }}
+      >
         <div className="timeline-track" style={trackStyle}>
           {thumb && <div className="timeline-thumb" style={{ top: `${thumb.top}px`, height: `${thumb.height}px` }} />}
           {labels.map((month, index) => (
