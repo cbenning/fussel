@@ -15,6 +15,7 @@ from .config import Config
 from .imaging import apply_watermark, calculate_new_size
 from .metadata import (
     EXIF_DATE_TAGS,
+    QUARTER_TURNS,
     XMP_DATE_FIELDS,
     camera_info,
     exif_with_sub_ifd,
@@ -154,7 +155,7 @@ class Photo:
         # keeps the EXIF orientation. Without a copy, read the input itself.
         resize_from = new_original_photo if has_original else photo
 
-        width, height = cls._upright_size(resize_from, new_original_photo)
+        width, height, orientation = cls._upright_size(resize_from, new_original_photo)
         srcSet, smallest_src, largest_src = cls._write_sizes(
             resize_from, photo, slug, output_path, external_path, (width, height)
         )
@@ -186,6 +187,7 @@ class Photo:
                     largest_src,
                     output_path,
                     external_path,
+                    orientation,  # the one the resized copies are turned by, to turn the face areas alike
                 )
             )
 
@@ -244,14 +246,15 @@ class Photo:
 
     @staticmethod
     def _upright_size(resize_from, new_original_photo):
-        """The (width, height) of the photo as the upright resized copies show it."""
+        """The (width, height) of the photo as the upright resized copies show it, and the EXIF orientation."""
         try:
             with Image.open(resize_from) as im:
                 width, height = im.size
                 # EXIF orientations 5-8 are 90 degree rotations, so the upright copies have width and height swapped
-                if im.getexif().get(Base.Orientation) in (5, 6, 7, 8):
+                orientation = im.getexif().get(Base.Orientation, 1)
+                if orientation in QUARTER_TURNS:
                     width, height = height, width
-                return width, height
+                return width, height, orientation
         except UnidentifiedImageError as e:
             if os.path.exists(new_original_photo):
                 os.remove(new_original_photo)
